@@ -40,10 +40,21 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-      - name: Install Android 35 platform
-        run: sdkmanager "platforms;android-35" "build-tools;35.0.0" "platform-tools"
+      - name: Configure preinstalled Android SDK
+        run: |
+          set -e
+          SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
+          echo "Android SDK root: $SDK"
+          ls -la "$SDK/cmdline-tools" | head
+          if [ ! -d "$SDK/platforms/android-35" ] || [ ! -x "$SDK/build-tools/35.0.0/apksigner" ]; then
+            TOOL="$(find "$SDK/cmdline-tools" -type f -path '*/bin/sdkmanager' | sort -V | tail -1)"
+            test -x "$TOOL"
+            "$TOOL" --sdk_root="$SDK" "platforms;android-35" "build-tools;35.0.0" "platform-tools"
+          fi
+          test -d "$SDK/platforms/android-35"
+          test -x "$SDK/build-tools/35.0.0/apksigner"
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
