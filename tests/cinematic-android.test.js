@@ -27,7 +27,7 @@ test('step guide includes fixed navigation, material icons, static and rotating 
   assert.match(js,/Weiter/);
   assert.match(js,/data-material/);
   assert.match(js,/switch-mode/);
-  assert.match(js,/touch-action:none/);
+  assert.match(css,/touch-action:none/);
 });
 
 test('Android package is a local offline WebView app with user-selected file support',()=>{
