@@ -1,0 +1,94 @@
+name: Build CraftSteps Android APK
+on:
+  pull_request:
+    paths:
+      - 'android/**'
+      - 'cinematic.*'
+      - 'core.js'
+      - 'vanilla-assets.js'
+      - 'block-visuals.js'
+      - '.github/workflows/android-apk.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'android/**'
+      - 'cinematic.*'
+      - 'core.js'
+      - 'vanilla-assets.js'
+      - 'block-visuals.js'
+      - '.github/workflows/android-apk.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout CraftSteps
+        uses: actions/checkout@v4
+      - name: Install Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Test existing and cinematic guides
+        run: npm test
+      - name: Install JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+      - name: Install Android 35 platform
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0" "platform-tools"
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.10.2'
+      - name: Bundle the complete offline web app
+        run: |
+          mkdir -p android/app/src/main/assets
+          cp index.html studio.html image-studio.html image-guide.html cinematic.html \
+             styles.css studio.css image-guides.css cinematic.css \
+             app.js core.js schem.js draft-store.js studio.js \
+             block-visuals.js vanilla-assets.js assets-ui.js \
+             image-guides.js image-studio.js image-guide.js cinematic.js \
+             favicon.svg manifest.json sw.js \
+             android/app/src/main/assets/
+          test -s android/app/src/main/assets/cinematic.html
+      - name: Build signed debug APK
+        run: gradle -p android --no-daemon :app:assembleDebug
+      - name: Verify installable Android package
+        run: |
+          APK="android/app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          unzip -t "$APK" >/dev/null
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
+          mkdir -p dist
+          cp "$APK" dist/CraftSteps-v0.11.0.apk
+          sha256sum dist/CraftSteps-v0.11.0.apk > dist/SHA256SUMS.txt
+      - name: Save APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: CraftSteps-v0.11.0-Android-APK
+          path: |
+            dist/CraftSteps-v0.11.0.apk
+            dist/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 90
+      - name: Publish APK as a GitHub Release
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="craftsteps-android-v0.11.0"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/CraftSteps-v0.11.0.apk dist/SHA256SUMS.txt --clobber
+          else
+            gh release create "$TAG" dist/CraftSteps-v0.11.0.apk dist/SHA256SUMS.txt \
+              --title "CraftSteps Android v0.11.0 (APK)" \
+              --notes "Installierbare Android-Testversion mit dunklem Schritt-für-Schritt-Bauguide, lokaler 3D-Ansicht und Offline-Bauplänen. Originale Minecraft-Texturen werden aus der eigenen Java-Datei geladen. Diese APK wird mit einem CI-Debug-Zertifikat signiert und ist keine Play-Store-Release-Version."
+          fi
