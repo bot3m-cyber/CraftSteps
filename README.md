@@ -160,3 +160,17 @@ Im Vollbildmodus der 3D-Bauanleitung gibt es jetzt direkt im Sichtfeld die **eig
 - Ohne eine solche Datei werden ausdrücklich nur graue Platzhalter angezeigt. Es werden **keine Mojang/Microsoft-Texturen mit dieser Webseite verteilt** und keine angeblichen Originaltexturen nachgebaut.
 - Dieser Fix betrifft die Bedienung des Imports, nicht die vollständige Pixelgenauigkeit aller speziellen Blockstates und Modelle.
 
+
+
+## Android-App V0.11.0 – Cinematic-Bauguide (Beta)
+
+**Vorschau:** \`cinematic.html\` auf der GitHub-Pages-Webseite. Die eigenständige Android-Version liegt unter \`android/\` und wird durch \`.github/workflows/android-apk.yml\` aus dem gleichen CraftSteps-Quellcode gebaut.
+
+Die Videovorlage zeigt eine dunkle Schritt-für-Schritt-Ansicht mit Schrittzähler, Minecraft-Bauvorschau, farbig markierten neuen Blöcken, einer knappen Anweisung, Material-Icons samt Mengen und fest platzierten Zurück-/Weiter-Schaltflächen. CraftSteps setzt diese **Funktionsaufteilung eigenständig** um. Zusätzlich gibt es Galerie, Suche, Kategorien, Favoriten, Import eigener Bilder, lokale Baupläne sowie einen wählbaren drehbaren 3D-Modus. Die App startet ohne Internet und lädt HTML/JS aus den Android-Assets, nicht von einem fremden Server.
+
+**Originaltexturen:** Die APK liefert keine von Mojang/Microsoft geschützten PNGs mit. Für eine originalgetreue Texturquelle wird auf dem Gerät die eigene Minecraft-Java-Client-JAR ausgewählt. Bis dahin zeigt der Renderer ausdrücklich Ersatzflächen. Die hochgeladene WBuilds-Videoaufnahme und deren Grafiken werden **nicht** in die App oder das Repository eingebettet. Eine pixelgenaue vollständige Kopie von WBuilds inklusive aller nicht sichtbaren Funktionen ist nicht umgesetzt.
+
+### APK bauen
+Der GitHub-Workflow installiert Java 17, Android SDK 35 und Gradle 8.10.2, führt die Tests aus, baut mit AGP 8.7.3 eine installierbare \`app-debug.apk\` und prüft ihre Signatur. Nach einem erfolgreichen Push auf \`main\` wird die Datei als \`CraftSteps-v0.11.0.apk\` in einem öffentlichen GitHub-Release veröffentlicht. Der Paketname lautet \`com.bot3m.craftsteps\`, minSdk 26, targetSdk 34.
+
+**Hinweis zur Signatur:** Das ist eine für Tests installierbare **Debug-signierte APK** und noch keine über einen geschützten privaten Release-Schlüssel signierte Play-Store-Veröffentlichung. Bei einem neuen CI-Build kann das Debug-Zertifikat wechseln; dann erfordert ein Update möglicherweise die Deinstallation der alten Testversion. Für dauerhafte Updates einen privaten Signaturschlüssel über GitHub Actions Secrets einrichten und einen Release-Build verwenden.
