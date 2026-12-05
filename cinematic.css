@@ -20,3 +20,62 @@
 .cs-pack-row label small{display:block;color:#a6b8aa;font-size:10px;margin-top:3px}
 .cs-pack-row button{border:1px solid #607c64;background:#314638;color:#ecf3eb;border-radius:9px;min-width:30px;min-height:34px;margin-inline:2px}
 .cs-pack-row button:disabled{opacity:.25}
+
+
+/* Visual Revolution – a larger, uncluttered mobile build workspace. */
+.cs-step-page .cs-stage{
+ height:clamp(300px,59svh,700px);
+ min-height:300px;
+ background:
+  radial-gradient(ellipse at 42% 23%,rgba(255,255,255,.55),transparent 60%),
+  linear-gradient(180deg,#b3d9ee 0%,#dcebed 64%,#8fac81 64.1%,#68845e 100%);
+ border-block:1px solid rgba(255,255,255,.15);
+}
+.cs-step-page .cs-stage canvas{image-rendering:auto}
+.cs-step-page .cs-step-pill{
+ background:linear-gradient(125deg,#2c322d,#202623);
+ border:1px solid #3c473e;
+ border-radius:14px;
+ font-size:clamp(14px,2.4vw,16px);
+ margin:9px 14px 9px;
+ padding:10px 12px;
+}
+.cs-step-page .cs-step-progress{height:5px;border-radius:20px;overflow:hidden;margin-bottom:8px}
+.cs-step-page .cs-step-progress i{border-radius:20px;background:linear-gradient(90deg,#8ebf72,#d7bf6a)}
+.cs-step-page .cs-message{line-height:1.55}
+.cs-viewcube{
+ position:absolute;z-index:2;right:9px;top:51px;
+ display:grid;grid-template-columns:repeat(3,minmax(0,1fr));
+ gap:4px;padding:6px;max-width:180px;
+ border:1px solid rgba(244,251,238,.5);
+ border-radius:13px;
+ background:rgba(22,33,28,.76);
+ box-shadow:0 6px 24px rgba(0,0,0,.16);
+ backdrop-filter:blur(8px);
+}
+.cs-viewcube button{
+ border:1px solid rgba(240,253,237,.25);
+ border-radius:8px;
+ padding:5px 5px;
+ min-width:44px;
+ min-height:34px;
+ background:rgba(227,242,225,.1);
+ color:#fff;
+ font:750 10px/1.2 system-ui,sans-serif;
+}
+.cs-viewcube button:first-child{background:#d7be82;color:#253021}
+.cs-viewcube button:active{transform:scale(.94)}
+.cs-viewcube button:focus-visible{outline:2px solid #f6c373;outline-offset:1px}
+.cs-overlay-controls{z-index:2}
+@media(min-width:720px){
+ .cs-step-page .cs-stage{height:min(68svh,740px)}
+ .cs-viewcube{top:12px;right:12px}
+}
+@media(max-height:500px) and (orientation:landscape){
+ .cs-step-page .cs-stage{height:72svh;min-height:180px}
+ .cs-viewcube{top:6px;right:6px;transform:scale(.82);transform-origin:top right}
+}
+@media(prefers-reduced-motion:reduce){
+ .cs-viewcube button{transition:none!important}
+ .cs-step-page .cs-step-progress i{transition:none!important}
+}
