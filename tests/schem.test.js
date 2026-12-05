@@ -39,7 +39,7 @@ test('Mehrbyte-VarInts und ungültige Streams',()=>{
 test('Leere, falsche und zu große Dateien werden sicher abgewiesen',()=>{
  assert.throws(()=>parseSchemBytes(Buffer.from('x')),/NBT/);
  assert.throws(()=>parseSchemBytes(fixture(2,{dims:[0,1,2]})),/Abmessungen/);
- assert.throws(()=>parseSchemBytes(fixture(2,{dims:[60,30,30]})),/zu groß/);
+ assert.throws(()=>parseSchemBytes(fixture(2,{dims:[120,120,100]})),/zu groß/);
  assert.throws(()=>parseSchemBytes(fixture(2,{paletteData:[1]})),/wenige/);
  assert.throws(()=>parseSchemBytes(fixture(2,{paletteData:[9,0,1,2]})),/unbekannten/);
  assert.throws(()=>parseSchemBytes(fixture(2,{paletteData:[0,0,0,0]})),/Luft/);
@@ -67,5 +67,5 @@ test('Entwurf hat berechenbare Blöcke und konsistente Materiallisten',()=>{
  assert.ok(core.validateBuild(draft).valid);
 });
 test('Zu große Schrittzahl wird abgewiesen',()=>{
- const s=parseSchemBytes(fixture(2));assert.throws(()=>draftFromParsed(s,'Hi',{maxPerStep:100}));
+ const s=parseSchemBytes(fixture(2));assert.throws(()=>draftFromParsed(s,'Hi',{maxPerStep:257}));
 });
