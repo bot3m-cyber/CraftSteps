@@ -239,7 +239,7 @@ class AssetManager {
       img.src=url;
     });
   }
-  if(epoch===this.revision)// Vanilla animated spritesheets stack their square frames vertically.
+  // Vanilla animated spritesheets stack their square frames vertically.
   // Never stretch the entire sheet to one block face or exhaust the GPU atlas.
   if(bitmap.height>bitmap.width && bitmap.height%bitmap.width===0){
    const side=bitmap.width,frames=Math.min(256,bitmap.height/side);
