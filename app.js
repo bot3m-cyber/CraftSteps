@@ -26,7 +26,7 @@ function ic(name){return `<svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="
 function esc(value){return String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function get(key, fallback){try{const val=localStorage.getItem('craftsteps:'+key);return val==null?fallback:JSON.parse(val);}catch{return fallback;}}
 function put(key,value){try{localStorage.setItem('craftsteps:'+key,JSON.stringify(value));}catch{/* private mode */}}
-const state={yaw:Math.PI/4,pitch:.58,view:get('onboarded',false)?'home':'onboarding',interests:get('interests',[]),onboarded:get('onboarded',false),id:builds[0].id,category:'Alle',query:'',filter:'all',sort:'recommended',size:'all',materialQuery:'',searchOpen:true,rotation:0,zoom:1,followStep:true,immersive3D:false,guideMode:'image',gpuProjection:get('gpuProjection','perspective'),gpuProfile:get('gpuProfile','Balanced'),showGpuStats:get('showGpuStats',false),animateSteps:get('animateSteps',true),theme:get('theme','light'),edition:get('edition','Java'),lang:get('lang','de'),favorites:get('favorites',[]),progress:get('progress',{}),collected:get('collected',{})};
+const state={yaw:Math.PI/4,pitch:.58,view:get('onboarded',false)?'home':'onboarding',interests:get('interests',[]),onboarded:get('onboarded',false),id:builds[0].id,category:'Alle',query:'',filter:'all',sort:'recommended',size:'all',materialQuery:'',searchOpen:true,rotation:0,zoom:1,followStep:true,immersive3D:false,guideMode:'image',gpuProjection:get('gpuProjection','perspective'),gpuProfile:get('gpuProfile','Balanced'),gpuDaylight:get('gpuDaylight','noon'),showGpuStats:get('showGpuStats',false),animateSteps:get('animateSteps',true),theme:get('theme','light'),edition:get('edition','Java'),lang:get('lang','de'),favorites:get('favorites',[]),progress:get('progress',{}),collected:get('collected',{})};
 const motion={token:0,progress:1,reveal:1,from:null,target:null,added:[],removed:[],reverse:false};
 let autoplay=0;
 function pauseGuide(){
@@ -257,6 +257,7 @@ function immersive3D(){
     '<button data-action="zoom-out" type="button" aria-label="Herauszoomen">−</button><button data-action="zoom-in" type="button" aria-label="Hineinzoomen">+</button></div>'+
     '<div class="gpu-controls"><label>3D-Kamera <select id="gpu-projection"><option value="perspective" '+(state.gpuProjection==='perspective'?'selected':'')+'>Perspektive</option><option value="orthographic" '+(state.gpuProjection==='orthographic'?'selected':'')+'>Isometrisch</option></select></label>'+
     '<label>Grafikprofil <select id="gpu-profile">'+['Performance','Balanced','Vanilla','Cinematic','Ultra'].map(x=>'<option value="'+x+'" '+(state.gpuProfile===x?'selected':'')+'>'+x+'</option>').join('')+'</select></label>'+
+    '<label>Tageszeit <select id="gpu-daylight">'+[['dawn','Morgen'],['noon','Tag'],['dusk','Abend'],['night','Nacht']].map(([value,label])=>'<option value="'+value+'" '+(state.gpuDaylight===value?'selected':'')+'>'+label+'</option>').join('')+'</select></label>'+
     '<button data-action="gpu-stats" type="button" aria-pressed="'+state.showGpuStats+'">FPS / Diagnose</button></div>'+
     '<div class="gpu-stats" role="status" '+(state.showGpuStats?'':'hidden')+'></div>'+
     '<div class="immersive3d-materials">'+(guideMaterials(build,items)||'<span>Keine neuen Materialblöcke</span>')+'</div>'+
@@ -299,7 +300,7 @@ function drawCanvas(canvas){
    const version=assetManager?.info?.()||{};
    const stats=gpu.draw(canvas,build,{...options,
     manager:assetManager,fallback:visuals,
-    profile:state.gpuProfile,projection:state.gpuProjection,
+    profile:state.gpuProfile,projection:state.gpuProjection,daylight:state.gpuDaylight,
     sceneKey:build.id+'|'+n+'|'+motion.reverse+'|'+blocks.length+'|'+highlights.length+'|'+version.source+'|'+version.revision+'|'+version.models+'|'+version.images
    });
    const message=canvas.parentElement?.querySelector('.gpu-feedback');if(message)message.remove();
@@ -404,7 +405,7 @@ function clicked(event){const el=event.target.closest('[data-action]');if(!el)re
 }}
 document.addEventListener('click',clicked);
 document.addEventListener('input',event=>{if(event.target.id==='search-input'){state.query=event.target.value;render('search-input');}if(event.target.id==='material-search'){state.materialQuery=event.target.value;render('material-search');}});
-document.addEventListener('change',event=>{const id=event.target.id,value=event.target.value;if(id==='build-sort'){state.sort=value;render();}if(id==='build-size'){state.size=value;render();}if(id==='difficulty'){state.filter=value;render();}if(id==='theme-select'){state.theme=value;put('theme',value);render();}if(id==='lang-select'){state.lang=value;put('lang',value);render();}if(id==='edition-select'){state.edition=value;put('edition',value);render();}if(id==='gpu-projection'){state.gpuProjection=value;put('gpuProjection',value);render();}if(id==='gpu-profile'){state.gpuProfile=value;put('gpuProfile',value);render();}if(id==='guide-scrubber'){pauseGuide();changeGuideStep(Number(value));}});
+document.addEventListener('change',event=>{const id=event.target.id,value=event.target.value;if(id==='build-sort'){state.sort=value;render();}if(id==='build-size'){state.size=value;render();}if(id==='difficulty'){state.filter=value;render();}if(id==='theme-select'){state.theme=value;put('theme',value);render();}if(id==='lang-select'){state.lang=value;put('lang',value);render();}if(id==='edition-select'){state.edition=value;put('edition',value);render();}if(id==='gpu-projection'){state.gpuProjection=value;put('gpuProjection',value);render();}if(id==='gpu-profile'){state.gpuProfile=value;put('gpuProfile',value);render();}if(id==='gpu-daylight'){state.gpuDaylight=value;put('gpuDaylight',value);render();}if(id==='guide-scrubber'){pauseGuide();changeGuideStep(Number(value));}});
 document.addEventListener('keydown',event=>{if(document.getElementById('step-image-dialog')?.open)return;if(state.immersive3D&&event.key==='Escape'){pauseGuide();state.immersive3D=false;render();event.preventDefault();return;}if(state.view==='guide'&&!['INPUT','TEXTAREA','SELECT'].includes(document.activeElement?.tagName)&&['ArrowRight','ArrowLeft'].includes(event.key)){pauseGuide();const b=findBuild(),n=state.progress[b.id]||1;changeGuideStep(n+(event.key==='ArrowRight'?1:-1));event.preventDefault();}});
 document.addEventListener('wheel',event=>{
  const canvas=event.target.closest('canvas.voxel[data-context="guide"]');
