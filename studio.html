@@ -23,6 +23,7 @@
         <div class="studio-field"><label for="schem-file"><strong>1. Minecraft-Datei auswählen</strong><small>Unterstützt: Sponge .schem V2/V3, Litematica .litematic, Legacy .schematic · maximal 64 MiB komprimiert, 1.000.000 Positionen, 200.000 sichtbare Blöcke (Gerätespeicher erforderlich)</small></label><input type="file" accept=".schem,.litematic,.schematic" id="schem-file" /></div>
         <p class="studio-hint">Die Datei wird <strong>nicht auf einen Server hochgeladen</strong>. Litematica-Dateien und ältere Schematics werden automatisch erkannt; ältere Formate können ungenaue Blockstates enthalten.</p>
       </section>
+      <section class="studio-panel" aria-label="CraftSteps-Projekt importieren"><h2>Projekt von einem anderen Gerät übernehmen</h2><p class="studio-hint">Importiere eine zuvor exportierte .craftsteps.json-Datei. Blockstates, Positionen, Bauschritte und Metadaten werden geprüft; vorhandene Entwürfe bleiben unverändert.</p><input id="project-file" type="file" accept=".craftsteps.json,.json,application/json" aria-label="CraftSteps-Projektdatei lokal importieren"></section>
       <div id="studio-status" class="studio-status" role="status" aria-live="polite">Wähle eine Bauplandatei, um den Import zu starten.</div>
       <section id="preview" class="studio-panel" hidden></section>
       <section class="studio-panel" aria-label="Gespeicherte Entwürfe">
@@ -34,6 +35,7 @@
   </div>
   <script src="core.js"></script>
   <script src="smart-build.js?v=0.12.0"></script>
+  <script src="project-format.js?v=0.12.0"></script>
   <script src="schem.js"></script>
   <script src="draft-store.js"></script>
   <script src="vanilla-assets.js?v=0.12.0"></script>
