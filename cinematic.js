@@ -2,14 +2,15 @@
  * User-owned Minecraft images/Java assets are never distributed by CraftSteps. */
 (function(){
 'use strict';
-const core=window.CraftStepsCore,visuals=window.CraftStepsVisuals,assets=window.CraftStepsAssets?.manager;
+const core=window.CraftStepsCore,visuals=window.CraftStepsVisuals,assets=window.CraftStepsAssets?.manager,gpu=window.CraftStepsGPU;
+const gpuReady=!!gpu?.supported?.();
 const root=document.getElementById('cinematic-app'),toastNode=document.getElementById('cinematic-status');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const items=core.builds;
 const get=(key,defaultValue)=>{try{return JSON.parse(localStorage.getItem('craftsteps:'+key))??defaultValue;}catch{return defaultValue;}};
 const save=(key,value)=>{try{localStorage.setItem('craftsteps:'+key,JSON.stringify(value));}catch{}};
 const st={screen:'home',id:null,step:1,category:'Alle',query:'',mode:'image',yaw:Math.PI/4,pitch:.6,zoom:1,
-  favorites:get('favorites',[]),progress:get('progress',{}),view:'all',animate:true,playing:false};
+  favorites:get('favorites',[]),progress:get('progress',{}),view:'all',animate:true,playing:false,gpuProfile:get('gpuProfile','Balanced'),gpuProjection:get('gpuProjection','perspective')};
 let frameToken=0,reveal=1,lastStage=null,playTimer=null,toastTimer=null,drag=null;
 const build=()=>items.find(b=>b.id===st.id)||items[0];
 function message(text){
@@ -90,7 +91,7 @@ function guide(){
  const {b,data,materials}=stepEntries(),pct=st.step/b.steps.length*100;
  return nativeHeader(true)+'<div class="cs-step-page"><div class="cs-step-pill">Schritt '+st.step+' / '+b.steps.length+'</div>'+
  '<div class="cs-step-progress"><i style="width:'+pct+'%"></i></div>'+
- '<div class="cs-stage"><canvas id="cs-stage" role="img" aria-label="Bauschritt '+st.step+' mit farbig markierten Minecraft-Blöcken"></canvas>'+
+ '<div class="cs-stage"><canvas id="cs-stage" data-gpu="'+(st.mode==='3d')+'" role="img" aria-label="Bauschritt '+st.step+' mit farbig markierten Minecraft-Blöcken"></canvas>'+
  '<div class="cs-vanilla '+(assets?.info().ready?'loaded':'')+'" id="cs-asset-indicator">'+(assets?.info().ready?'✓ Originaltexturen aktiv':'Originaltexturen nicht geladen')+'</div>'+
  '<div class="cs-overlay-controls"><button type="button" data-action="switch-mode">'+(st.mode==='image'?'3D ansehen':'Bildansicht')+'</button>'+
  (st.mode==='3d'?'<button type="button" data-action="zoom-out" aria-label="Herauszoomen">−</button><button type="button" data-action="zoom-in" aria-label="Hineinzoomen">＋</button>':'')+'</div></div>'+
@@ -99,6 +100,7 @@ function guide(){
  '<button data-action="switch-mode" class="'+(st.mode==='3d'?'active':'')+'">3D drehen</button>'+
  '<button data-action="replay">↻ Animation</button>'+
  '<button data-action="autoplay">'+(st.playing?'Ⅱ Pause':'▶ Automatisch')+'</button></div>'+
+ (st.mode==='3d'?'<div class="cs-gpu-tools"><label>Kamera <select id="cs-gpu-projection"><option value="perspective" '+(st.gpuProjection==='perspective'?'selected':'')+'>Perspektive</option><option value="orthographic" '+(st.gpuProjection==='orthographic'?'selected':'')+'>Isometrisch</option></select></label><label>Grafik <select id="cs-gpu-profile">'+['Performance','Balanced','Vanilla','Cinematic','Ultra'].map(x=>'<option value="'+x+'" '+(st.gpuProfile===x?'selected':'')+'>'+x+'</option>').join('')+'</select></label></div>':'')+
  '<section class="cs-material-block"><h3>Blöcke</h3>'+materialHTML(materials)+
  (st.mode==='3d'?'<p class="cs-tip">Mit dem Finger drehen, auch unter die Plattform; mit +/− zoomen.</p>':'<p class="cs-tip">Der Bildmodus zeigt eine feste Bauperspektive wie in einer Fotoanleitung.</p>')+
  '</section></div>'+
@@ -121,6 +123,7 @@ function settings(){
 function render(){
  document.title='CraftSteps · '+(st.screen==='guide'?'Schritt '+st.step:st.screen==='detail'?build().name:'Bauguide');
  root.innerHTML=st.screen==='home'?home():st.screen==='guide'?guide():st.screen==='detail'?detail():settings();
+ gpu?.prune?.();
  requestAnimationFrame(drawCanvases);
 }
 function drawCanvases(){
@@ -140,15 +143,38 @@ function drawStage(){
  const {b,data}=stepEntries();
  const cameraYaw=st.mode==='image'?Math.PI/4:st.yaw;
  const cameraPitch=st.mode==='image'?.75:st.pitch;
- const added=data.current;
- visuals.draw(canvas,b,{
-  blocks:data.placed,highlight:added,
+ const options={
+  blocks:data.placed,highlight:data.current,
   guideStage:true,hideBadge:true,context:'cinematic',
   outlineColors:typeof visuals.materialOutlineColors==='function'?visuals.materialOutlineColors(b.blocks):null,
   yaw:cameraYaw,pitch:cameraPitch,
   zoom:st.mode==='image'?1:st.zoom,followStep:true,
   stepReveal:reveal,inPlaceReveal:false,limit:3500
- });
+ };
+ if(st.mode==='3d'&&gpuReady){
+  try{
+   const info=assets?.info?.()||{};
+   gpu.draw(canvas,b,{...options,manager:assets,fallback:visuals,
+    projection:st.gpuProjection,profile:st.gpuProfile,
+    sceneKey:b.id+'|'+st.step+'|'+info.source+'|'+info.models+'|'+info.images
+   });
+   canvas.parentElement?.querySelector('.cs-gpu-error')?.remove();
+   return;
+  }catch(e){
+   if(!canvas.parentElement?.querySelector('.cs-gpu-error')){
+    const note=document.createElement('div');note.className='cs-gpu-error';note.setAttribute('role','alert');
+    note.textContent='GPU-Anzeige konnte nicht gestartet werden: '+e.message+'. Bitte zur Bildansicht wechseln.';
+    canvas.parentElement?.appendChild(note);
+   }
+   console.warn('CraftSteps GPU:',e);
+   return;
+  }
+ }
+ if(st.mode==='3d'&&!gpuReady&&!canvas.parentElement?.querySelector('.cs-gpu-error')){
+  const note=document.createElement('div');note.className='cs-gpu-error';note.textContent='WebGL2 ist nicht verfügbar; vereinfachte 2D-Vorschau aktiv.';
+  canvas.parentElement?.appendChild(note);
+ }
+ visuals.draw(canvas,b,options);
 }
 function saveProgress(){
  st.progress[st.id]=st.step;
@@ -225,6 +251,8 @@ root.addEventListener('input',event=>{
  }
 });
 root.addEventListener('change',async event=>{
+ if(event.target.id==='cs-gpu-projection'){st.gpuProjection=event.target.value;save('gpuProjection',st.gpuProjection);render();return;}
+ if(event.target.id==='cs-gpu-profile'){st.gpuProfile=event.target.value;save('gpuProfile',st.gpuProfile);render();return;}
  if(event.target.id!=='cs-file')return;
  const file=event.target.files?.[0];if(!file)return;
  message('Lese Originaltexturen aus deiner Datei …');
