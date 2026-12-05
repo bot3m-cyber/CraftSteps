@@ -172,7 +172,7 @@
      if(chunk[k]){if(k.endsWith('VAO'))gl.deleteVertexArray(chunk[k]);else gl.deleteBuffer(chunk[k]);}
     }
    }
-   this.chunks=[];if(this.texture){gl.deleteTexture(this.texture);this.texture=null;}
+   this.chunks=[];if(this.timer){clearInterval(this.timer);this.timer=null;}this.animations=[];if(this.texture){gl.deleteTexture(this.texture);this.texture=null;}
    this.scene=null;this.key=null;
   }
   makeChunk(chunk){
@@ -217,6 +217,14 @@
    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
    this.scene=data;this.atlas=atlas;this.bounds=geom.boundsOf(blocks);
+   this.animations=data.images.map((image,tile)=>({image,tile,config:image?.craftstepsAnimation,lastFrame:-1,frameCanvas:null})).filter(a=>a.config?.frames>1&&a.config?.indices?.length>1);
+   if(this.animations.length){
+    this.timer=setInterval(()=>{
+     if(!this.active||!this.canvas.isConnected){clearInterval(this.timer);this.timer=null;return;}
+     if(typeof document!=='undefined'&&document.hidden)return;
+     if(this.lastBuild&&this.lastOptions)this.draw(this.lastBuild,this.lastOptions);
+    },100);
+   }
    this.chunks=data.chunks.map(c=>this.makeChunk(c));
    gl.bindBuffer(gl.ARRAY_BUFFER,this.lineBuffer);gl.bufferData(gl.ARRAY_BUFFER,data.outlines,gl.STATIC_DRAW);
    this.key=key;
@@ -226,6 +234,26 @@
     if(unprepared){
      this.loading=Promise.resolve().then(()=>manager.ensure(contextual)).catch(()=>{}).finally(()=>{this.loading=null;});
     }
+   }
+  }
+  refreshAnimations(now){
+   if(!this.animations?.length)return;
+   const gl=this.gl,atlas=this.atlas,ctx=atlas.canvas.getContext('2d'),tile=atlas.canvas.width/atlas.cols;
+   for(const a of this.animations){
+    const sequence=a.config.indices,frame=sequence[Math.floor(now/a.config.frameMs)%sequence.length];
+    if(frame===a.lastFrame)continue;
+    a.lastFrame=frame;
+    if(!a.frameCanvas){
+     a.frameCanvas=document.createElement('canvas');a.frameCanvas.width=tile;a.frameCanvas.height=tile;
+    }
+    const sub=a.frameCanvas.getContext('2d'),src=a.config.sheet,side=src.width;
+    sub.imageSmoothingEnabled=false;sub.clearRect(0,0,tile,tile);
+    sub.drawImage(src,0,frame*side,side,side,0,0,tile,tile);
+    const x=(a.tile%atlas.cols)*tile,row=Math.floor(a.tile/atlas.cols),y=row*tile;
+    ctx.clearRect(x,y,tile,tile);ctx.drawImage(a.frameCanvas,x,y);
+    gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,this.texture);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);
+    gl.texSubImage2D(gl.TEXTURE_2D,0,x,(atlas.rows-1-row)*tile,gl.RGBA,gl.UNSIGNED_BYTE,a.frameCanvas);
    }
   }
   uniform(program,view,projection,reveal){
@@ -239,6 +267,7 @@
   draw(build,opts={}){
    if(!this.active)throw Error('Der WebGL2-Kontext ging verloren. Bitte die Ansicht erneut öffnen.');
    const gl=this.gl,canvas=this.canvas,blockList=opts.blocks||build.blocks;
+   this.lastBuild=build;this.lastOptions=opts;
    const preview=canvas.getBoundingClientRect();
    const width=Math.max(1,preview.width),height=Math.max(1,preview.height);
    const ratio=Math.min(gl.getParameter(gl.MAX_RENDERBUFFER_SIZE)/Math.max(width,height),
@@ -261,6 +290,7 @@
    this.sunColor=daylight;
    gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
    gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,this.texture);
+   this.refreshAnimations(typeof performance!=='undefined'?performance.now():Date.now());
    const reveal=Math.max(0,Math.min(1,Number.isFinite(opts.stepReveal)?opts.stepReveal:1));
    const planes=projectionData.frustum;let calls=0,visible=0,visibleBlocks=0;
    this.uniform(this.cubeProg,projectionData.view,projectionData.projection,reveal);
@@ -284,7 +314,7 @@
    const fps=this.renderedAt&&time>this.renderedAt?1000/(time-this.renderedAt):null;
    this.renderedAt=time;
    const stats={gpu:true,blocks:this.scene.blocks,faces:this.scene.faces,culledFaces:this.scene.culledFaces,
-    loadedTextures:this.scene.images.length-1,missingModels:this.scene.missing,drawCalls:calls,
+    loadedTextures:this.scene.images.length-1,animatedTextures:this.animations.length,missingModels:this.scene.missing,drawCalls:calls,
     gpuBuffersBytes:this.scene.bytes,atlasBytes:this.atlas.bytes,chunks:this.scene.chunks.length,
     visibleChunks:visible,fps:fps&&Number.isFinite(fps)?Math.round(fps):null,
     profile:opts.profile||'Balanced',daylight:opts.daylight||'noon',projection:opts.projection||'perspective'};
