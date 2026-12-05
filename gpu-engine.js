@@ -232,14 +232,13 @@
    if(manager?.info?.().ready&&!this.loading){
     const unprepared=contextual.some(b=>manager.get(b)===null);
     if(unprepared){
-     const sceneKey=key;
      this.loading=Promise.resolve().then(()=>manager.ensure(contextual)).catch(error=>{
       console.warn('CraftSteps: Minecraft-Modelle konnten nicht geladen werden:',error);
      }).finally(()=>{
       this.loading=null;
       // BuildScene initially sees missing models. An explicit sceneKey must not
       // retain the gray fallback geometry after async PNG/JSON parsing finishes.
-      if(this.active&&this.key===sceneKey&&this.canvas.isConnected&&this.lastBuild&&this.lastOptions){
+      if(this.active&&this.canvas.isConnected&&this.lastBuild&&this.lastOptions){
        requestAnimationFrame(()=>{if(!this.active||!this.canvas.isConnected)return;
         try{this.draw(this.lastBuild,this.lastOptions);}catch(error){console.warn('CraftSteps texture refresh:',error);}
        });
