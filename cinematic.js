@@ -156,7 +156,7 @@ function drawStage(){
    const info=assets?.info?.()||{};
    gpu.draw(canvas,b,{...options,manager:assets,fallback:visuals,
     projection:st.gpuProjection,profile:st.gpuProfile,
-    sceneKey:b.id+'|'+st.step+'|'+info.source+'|'+info.models+'|'+info.images
+    sceneKey:b.id+'|'+st.step+'|'+info.source+'|'+info.revision+'|'+info.models+'|'+info.images
    });
    canvas.parentElement?.querySelector('.cs-gpu-error')?.remove();
    return;
