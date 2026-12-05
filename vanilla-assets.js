@@ -5,9 +5,9 @@
 'use strict';
 const MAX_ARCHIVE=140*1024*1024, MAX_ENTRIES=35000, MAX_ENTRY=6*1024*1024, MAX_JSON=512*1024;
 const BASE='assets/minecraft/';
-const pathOK=p=>(/^assets\/minecraft\/(blockstates|models|textures)\/[a-z0-9_./-]+\.(json|png)$/.test(p)&&!p.includes('..'))||p==='version.json'||p==='pack.mcmeta';
+const pathOK=p=>(/^assets\/[a-z0-9_.-]+\/(blockstates|models|textures)\/[a-z0-9_./-]+\.(json|png|png\.mcmeta)$/.test(p)&&!p.includes('..')&&!p.includes('//'))||p==='version.json'||p==='pack.mcmeta';
 const LEGACY_DEMO_IDS=Object.freeze({leaves:'oak_leaves',hay:'hay_block',moss:'moss_block',stone_slab:'stone_brick_slab'});
-function stateId(b){const id=String(b?.blockId||b?.type||'minecraft:unknown').replace(/^minecraft:/,'').split('[')[0].replace(/[^a-z0-9_]/g,'');return LEGACY_DEMO_IDS[id]||id;}
+function stateId(b){const id=String(b?.blockId||b?.type||'minecraft:unknown').replace(/^minecraft:/,'').split('[')[0].replace(/[^a-z0-9_:]/g,'');return LEGACY_DEMO_IDS[id]||id;}
 function properties(b){
  const p=b?.properties&&typeof b.properties==='object'?{...b.properties}:{};
  const m=/\[([^\]]+)\]/.exec(b?.blockState||'');
@@ -53,7 +53,14 @@ function detectVersion(fileName,metadata){
 function classifyArchive(file){
  return /\.jar$/i.test(String(file?.name||''))?'java-client':'complete-assets-zip';
 }
-function sanitizeName(value,kind){const clean=String(value||'').replace(/^minecraft:/,'');if(!/^[a-z0-9_./-]+$/.test(clean)||clean.includes('..')||clean.startsWith('/'))throw Error('Ungültiger Asset-Pfad');return BASE+kind+'/'+clean;}
+function sanitizeName(value,kind){
+ const raw=String(value||''),split=raw.includes(':')?raw.split(':'):['minecraft',raw];
+ const [namespace,clean]=split;
+ if(split.length!==2||!/^[a-z0-9_.-]+$/.test(namespace)||!/^[a-z0-9_./-]+$/.test(clean)||clean.includes('..')||clean.includes('//')||clean.startsWith('/'))
+  throw Error('Ungültiger Asset-Pfad');
+ if(!['blockstates','models','textures'].includes(kind))throw Error('Ungültiger Ressourcentyp');
+ return 'assets/'+namespace+'/'+kind+'/'+clean;
+}
 async function inflateRaw(data,expected){
   if(typeof DecompressionStream==='undefined')throw Error('Dein Browser unterstützt das ZIP-Entpacken nicht (DecompressionStream).');
   const reader=new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader();
@@ -69,11 +76,11 @@ class ZipArchive {
   this.file=file;this.entries=entries;
   this.inventory={models:0,textures:0};
   for(const path of entries.keys()){
-    if(path.startsWith(BASE+'models/'))this.inventory.models++;
-    else if(path.startsWith(BASE+'textures/'))this.inventory.textures++;
+    if(/\/models\//.test(path))this.inventory.models++;
+    else if(/\/textures\//.test(path)&&path.endsWith('.png'))this.inventory.textures++;
   }
 }
- static async open(file){
+ static async open(file,{partial=false}={}){
   if(!file||typeof file.size!=='number'||file.size<100||file.size>MAX_ARCHIVE)throw Error('Ungültige Datei oder größer als 140 MiB');
   const tailStart=Math.max(0,file.size-(65535+22));const tail=new DataView(await file.slice(tailStart).arrayBuffer());let end=-1;
   for(let i=tail.byteLength-22;i>=0;i--)if(uint32(tail,i)===0x06054b50&&i+22+uint16(tail,i+20)===tail.byteLength){end=i;break;}
@@ -91,7 +98,8 @@ class ZipArchive {
     if(pathOK(path)&&!(flags&1)&&(method===0||method===8)&&compressed<=MAX_ENTRY&&raw<=MAX_ENTRY&&local<file.size){entries.set(path,{local,compressed,raw,method,crc:uint32(data,i+16)});}
     i+=46+nameLen+extraLen+commentLen;
   }
-  if(!entries.size||!entries.has(BASE+'textures/block/stone.png')||!entries.has(BASE+'blockstates/stone.json')||!entries.has(BASE+'models/block/stone.json'))throw Error('Keine vollständigen Vanilla-Java-Assets gefunden. Du benötigst eine Minecraft-Java-Client-JAR mit Blockstates, Modellen und Texturen; reine Texture-Only-ZIPs reichen nicht.');
+  if(!partial&&(!entries.size||!entries.has(BASE+'textures/block/stone.png')||!entries.has(BASE+'blockstates/stone.json')||!entries.has(BASE+'models/block/stone.json')))throw Error('Keine vollständigen Vanilla-Java-Assets gefunden. Du benötigst eine Minecraft-Java-Client-JAR mit Blockstates, Modellen und Texturen; reine Texture-Only-ZIPs reichen nicht.');
+   if(partial&&![...entries.keys()].some(path=>path.startsWith('assets/')&&/\.(png|json)$/.test(path)))throw Error('Kein gültiges Minecraft-Ressourcenpaket: Es fehlen erlaubte Assets.');
   return new ZipArchive(file,entries);
  }
  has(path){return this.entries.has(path);}
@@ -124,7 +132,7 @@ async function fetchDefaultClient(signal){
  return new File([data],'minecraft-1.21.1.jar',{type:'application/java-archive'});
 }
 class AssetManager {
- constructor(){this.zip=null;this.status='none';this.source='';this.errors=[];this.jsonCache=new Map();this.dataCache=new Map();this.imageCache=new Map();this.callbacks=new Set();this.pending=new Set();this.processing=null;this.restoring=null;this.version=null;this.kind=null;this.persisted=false;this.missingTypes=new Set();}
+ constructor(){this.zip=null;this.status='none';this.source='';this.errors=[];this.jsonCache=new Map();this.dataCache=new Map();this.imageCache=new Map();this.callbacks=new Set();this.pending=new Set();this.processing=null;this.restoring=null;this.version=null;this.kind=null;this.persisted=false;this.missingTypes=new Set();this.packs=[];this.revision=0;}
  subscribe(fn){this.callbacks.add(fn);return ()=>this.callbacks.delete(fn);}
  notify(){for(const fn of this.callbacks){try{fn(this.info());}catch{}}}
  info(){
@@ -132,6 +140,7 @@ class AssetManager {
   return {ready:!!this.zip,source:this.source,kind:this.kind,version:this.version,persisted:this.persisted,
     archiveModels:counts.models,
     archiveTextures:counts.textures,
+    revision:this.revision,packs:this.packs.map(p=>({id:p.id,name:p.name,enabled:p.enabled,kind:p.kind,models:p.archive.inventory.models,textures:p.archive.inventory.textures,bytes:p.file.size,persisted:p.persisted})),
     models:[...this.dataCache.values()].filter(models=>models?.length).length,
     images:[...this.imageCache.values()].filter(i=>i&&i.width).length,
     missing:this.missingTypes.size,missingTypes:[...this.missingTypes].slice(0,12),
