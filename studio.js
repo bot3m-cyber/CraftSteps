@@ -37,7 +37,7 @@ function drawPreviews(){
    try{
     const manager=window.CraftStepsAssets?.manager,info=manager?.info?.()||{};
     gpu.draw(canvas,draft,{yaw:viewYaw,pitch:viewPitch,zoom:1,context:'preview',manager,
-     fallback:visuals,profile:'Balanced',sceneKey:draft.id+'|'+info.source+'|'+info.models+'|'+info.images});
+     fallback:visuals,profile:'Balanced',sceneKey:draft.id+'|'+info.source+'|'+info.revision+'|'+info.models+'|'+info.images});
     canvas.closest('.studio-3d-wrap')?.querySelector('.gpu-feedback')?.remove();
    }catch(e){
     const host=canvas.closest('.studio-3d-wrap');
