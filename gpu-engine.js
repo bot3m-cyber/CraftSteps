@@ -205,7 +205,8 @@
    if(this.key===key)return;
    this.clearScene();
    const manager=opts.manager||null;
-   const data=geom.buildScene(blocks,highlight,{manager,fallback:opts.fallback,outlineColors:opts.outlineColors});
+   const contextual=manager?.contextualize?.(blocks)||blocks;
+   const data=geom.buildScene(contextual,highlight,{manager,fallback:opts.fallback,outlineColors:opts.outlineColors});
    const gl=this.gl,atlas=atlasImage(data.images,gl.getParameter(gl.MAX_TEXTURE_SIZE));
    this.texture=gl.createTexture();gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,this.texture);
    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);
@@ -220,9 +221,9 @@
    this.key=key;
    // Load only user-supplied assets; no network request for copyrighted data.
    if(manager?.info?.().ready&&!this.loading){
-    const unprepared=blocks.some(b=>manager.get(b)===null);
+    const unprepared=contextual.some(b=>manager.get(b)===null);
     if(unprepared){
-     this.loading=Promise.resolve().then(()=>manager.ensure(blocks)).catch(()=>{}).finally(()=>{this.loading=null;});
+     this.loading=Promise.resolve().then(()=>manager.ensure(contextual)).catch(()=>{}).finally(()=>{this.loading=null;});
     }
    }
   }
