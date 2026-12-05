@@ -92,7 +92,7 @@ function guide(){
  return nativeHeader(true)+'<div class="cs-step-page"><div class="cs-step-pill">Schritt '+st.step+' / '+b.steps.length+'</div>'+
  '<div class="cs-step-progress"><i style="width:'+pct+'%"></i></div>'+
  '<div class="cs-stage"><canvas id="cs-stage" data-gpu="'+(st.mode==='3d')+'" role="img" aria-label="Bauschritt '+st.step+' mit farbig markierten Minecraft-Blöcken"></canvas>'+
- '<div class="cs-vanilla '+(assets?.info().ready?'loaded':'')+'" id="cs-asset-indicator">'+(assets?.info().ready?'✓ Originaltexturen aktiv':'Originaltexturen nicht geladen')+'</div>'+
+ '<div class="cs-vanilla '+(assets?.info().ready?'loaded':'')+'" id="cs-asset-indicator">'+(assets?.info().ready?(assets.info().images?'✓ Originaltexturen · '+assets.info().images+' PNGs':'Minecraft-Datei geladen · Texturen werden vorbereitet'):'Originaltexturen nicht geladen · Einstellungen öffnen')+'</div>'+
  (st.mode==='3d'?'<nav class="cs-viewcube" aria-label="3D-Kameraansichten">'+
    '<button type="button" data-action="view-preset" data-id="iso" aria-label="Isometrische Ansicht">3D</button>'+
    '<button type="button" data-action="view-preset" data-id="top" aria-label="Von oben">Oben</button>'+
@@ -369,7 +369,7 @@ window.addEventListener('popstate',()=>{
  render();
 });
 if(assets){
- assets.subscribe(()=>{requestAnimationFrame(drawCanvases);const badge=root.querySelector('#cs-asset-indicator');if(badge){const status=assets.info();badge.textContent=status.ready?'✓ Originaltexturen aktiv':'Originaltexturen nicht geladen';badge.classList.toggle('loaded',status.ready);}});
+ assets.subscribe(()=>{requestAnimationFrame(drawCanvases);const badge=root.querySelector('#cs-asset-indicator');if(badge){const status=assets.info();badge.textContent=status.ready?(status.images?'✓ Originaltexturen · '+status.images+' PNGs':'Minecraft-Datei geladen · Texturen werden vorbereitet'):'Originaltexturen nicht geladen · Einstellungen öffnen';badge.classList.toggle('loaded',status.ready);}});
  void assets.restore().then(()=>{
    render();
    if(!assets?.info?.().ready)void automaticTextures({requested:false});
