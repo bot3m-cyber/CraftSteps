@@ -3,7 +3,7 @@
    Fremde Hosts (z. B. der Minecraft-Download) werden nie abgefangen. */
 const CACHE = 'craftsteps-v0.11.0';
 const SHELL = [
-  './', 'index.html', 'styles.css', 'app.js', 'core.js', 'schem.js', 'schem-worker.js', 'draft-store.js',
+  './', 'index.html', 'styles.css', 'app.js', 'core.js', 'smart-build.js', 'schem.js', 'schem-worker.js', 'draft-store.js',
   'block-visuals.js', 'gpu-geometry.js', 'gpu-engine.js', 'vanilla-assets.js', 'assets-ui.js', 'favicon.svg', 'manifest.json',
   'studio.html', 'studio.css', 'studio.js',
   'image-studio.html', 'image-studio.js', 'image-guide.html', 'image-guide.js',
