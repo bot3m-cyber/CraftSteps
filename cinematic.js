@@ -93,6 +93,15 @@ function guide(){
  '<div class="cs-step-progress"><i style="width:'+pct+'%"></i></div>'+
  '<div class="cs-stage"><canvas id="cs-stage" data-gpu="'+(st.mode==='3d')+'" role="img" aria-label="Bauschritt '+st.step+' mit farbig markierten Minecraft-Blöcken"></canvas>'+
  '<div class="cs-vanilla '+(assets?.info().ready?'loaded':'')+'" id="cs-asset-indicator">'+(assets?.info().ready?'✓ Originaltexturen aktiv':'Originaltexturen nicht geladen')+'</div>'+
+ (st.mode==='3d'?'<nav class="cs-viewcube" aria-label="3D-Kameraansichten">'+
+   '<button type="button" data-action="view-preset" data-id="iso" aria-label="Isometrische Ansicht">3D</button>'+
+   '<button type="button" data-action="view-preset" data-id="top" aria-label="Von oben">Oben</button>'+
+   '<button type="button" data-action="view-preset" data-id="bottom" aria-label="Von unten">Unten</button>'+
+   '<button type="button" data-action="view-preset" data-id="front" aria-label="Vorderansicht">Vorne</button>'+
+   '<button type="button" data-action="view-preset" data-id="back" aria-label="Rückansicht">Hinten</button>'+
+   '<button type="button" data-action="view-preset" data-id="left" aria-label="Linke Seite">Links</button>'+
+   '<button type="button" data-action="view-preset" data-id="right" aria-label="Rechte Seite">Rechts</button>'+
+ '</nav>':'')+
  '<div class="cs-overlay-controls"><button type="button" data-action="switch-mode">'+(st.mode==='image'?'3D ansehen':'Bildansicht')+'</button>'+
  (st.mode==='3d'?'<button type="button" data-action="zoom-out" aria-label="Herauszoomen">−</button><button type="button" data-action="zoom-in" aria-label="Hineinzoomen">＋</button>':'')+'</div></div>'+
  '<div class="cs-message">'+esc(instruction({materials}))+'</div>'+
@@ -221,6 +230,32 @@ function go(screen,id){
  render();if(screen==='guide')animate();
  window.scrollTo({top:0,behavior:'instant'});
 }
+let viewMotion=0;
+function viewPreset(name){
+ const target={
+  iso:[Math.PI/4,.63],
+  top:[Math.PI/4,1.48],
+  bottom:[Math.PI/4,-1.48],
+  front:[0,0],
+  back:[Math.PI,0],
+  left:[-Math.PI/2,0],
+  right:[Math.PI/2,0]
+ }[name];
+ if(!target||st.mode!=='3d')return;
+ const token=++viewMotion,fromYaw=st.yaw,fromPitch=st.pitch;
+ const desiredYaw=fromYaw+Math.atan2(Math.sin(target[0]-fromYaw),Math.cos(target[0]-fromYaw));
+ const start=performance.now(),duration=window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches?0:340;
+ function advance(now){
+  if(viewMotion!==token||st.screen!=='guide')return;
+  const t=duration?Math.min(1,(now-start)/duration):1;
+  const eased=t*t*(3-2*t);
+  st.yaw=fromYaw+(desiredYaw-fromYaw)*eased;
+  st.pitch=fromPitch+(target[1]-fromPitch)*eased;
+  drawStage();
+  if(t<1)requestAnimationFrame(advance);
+ }
+ requestAnimationFrame(advance);
+}
 function perform(action,id){
  switch(action){
   case 'home':go('home');break;
@@ -235,6 +270,7 @@ function perform(action,id){
   case 'switch-mode':st.mode=st.mode==='image'?'3d':'image';render();break;
   case 'zoom-in':st.zoom=Math.min(2.4,st.zoom+.18);drawStage();break;
   case 'zoom-out':st.zoom=Math.max(.48,st.zoom-.18);drawStage();break;
+  case 'view-preset':viewPreset(id);break;
   case 'replay':animate();break;
   case 'autoplay':
     if(st.playing){stopAuto();render();break;}
@@ -290,20 +326,32 @@ root.addEventListener('change',async event=>{
  }catch(error){message('Minecraft-Datei konnte nicht geladen werden: '+error.message);}
  event.target.value='';
 });
+const activeTouches=new Map();
+let previousPinch=0;
 root.addEventListener('pointerdown',event=>{
  if(event.target.id!=='cs-stage'||st.mode!=='3d')return;
- drag={pointer:event.pointerId,x:event.clientX,y:event.clientY};
+ viewMotion++;
+ activeTouches.set(event.pointerId,{x:event.clientX,y:event.clientY});
+ if(activeTouches.size===1)drag={pointer:event.pointerId,x:event.clientX,y:event.clientY};
+ if(activeTouches.size===2)previousPinch=0;
  event.target.setPointerCapture?.(event.pointerId);
 });
 root.addEventListener('pointermove',event=>{
- if(!drag||drag.pointer!==event.pointerId||st.screen!=='guide')return;
+ if(st.screen!=='guide'||st.mode!=='3d'||!activeTouches.has(event.pointerId))return;
+ activeTouches.set(event.pointerId,{x:event.clientX,y:event.clientY});
+ if(activeTouches.size===2){
+  const [a,b]=[...activeTouches.values()],distance=Math.hypot(a.x-b.x,a.y-b.y);
+  if(previousPinch>2&&distance>2)st.zoom=Math.max(.48,Math.min(3.2,st.zoom*distance/previousPinch));
+  previousPinch=distance;drawStage();return;
+ }
+ if(!drag||drag.pointer!==event.pointerId)return;
  st.yaw+=(event.clientX-drag.x)*.012;
- st.pitch=Math.max(-1.42,Math.min(1.42,st.pitch+(event.clientY-drag.y)*.009));
- drag.x=event.clientX;drag.y=event.clientY;
- drawStage();
+ st.pitch=Math.max(-1.48,Math.min(1.48,st.pitch+(event.clientY-drag.y)*.009));
+ drag.x=event.clientX;drag.y=event.clientY;drawStage();
 });
-root.addEventListener('pointerup',()=>{drag=null;});
-root.addEventListener('pointercancel',()=>{drag=null;});
+function endCameraGesture(event){activeTouches.delete(event.pointerId);drag=null;previousPinch=0;}
+root.addEventListener('pointerup',endCameraGesture);
+root.addEventListener('pointercancel',endCameraGesture);
 document.addEventListener('keydown',event=>{
  if(st.screen!=='guide'||['INPUT','TEXTAREA'].includes(document.activeElement?.tagName))return;
  if(event.key==='ArrowRight')changeStep(1);
