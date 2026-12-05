@@ -18,7 +18,10 @@ function properties(b){
  if(/_door$/.test(type)&&!/_trapdoor$/.test(type)){
    p.facing??='north';p.half??=b?.part==='upper'?'upper':'lower';
    p.hinge??='left';p.open??='false';p.powered??='false';
- } else if(/_slab$/.test(type)){p.type??='bottom';p.waterlogged??='false';}
+ } else if(/_trapdoor$/.test(type)){p.facing??='north';p.half??='bottom';p.open??='false';p.powered??='false';p.waterlogged??='false';}
+ else if(/_stairs$/.test(type)){p.facing??='north';p.half??='bottom';p.shape??='straight';p.waterlogged??='false';}
+ else if(/_slab$/.test(type)){p.type??='bottom';p.waterlogged??='false';}
+ else if(/_fence$|_pane$/.test(type)||type==='iron_bars'){p.waterlogged??='false';}
  else if(/_log$|_stem$|_hyphae$/.test(type)){p.axis??='y';}
  else if(type==='lantern'||type==='soul_lantern'){p.hanging??='false';p.waterlogged??='false';}
  return p;
@@ -132,7 +135,8 @@ async function fetchDefaultClient(signal){
  return new File([data],'minecraft-1.21.1.jar',{type:'application/java-archive'});
 }
 class AssetManager {
- constructor(){this.zip=null;this.status='none';this.source='';this.errors=[];this.jsonCache=new Map();this.dataCache=new Map();this.imageCache=new Map();this.callbacks=new Set();this.pending=new Set();this.processing=null;this.restoring=null;this.version=null;this.kind=null;this.persisted=false;this.missingTypes=new Set();this.packs=[];this.revision=0;}
+ contextualize(blocks){return withContext(blocks);}
+  constructor(){this.zip=null;this.status='none';this.source='';this.errors=[];this.jsonCache=new Map();this.dataCache=new Map();this.imageCache=new Map();this.callbacks=new Set();this.pending=new Set();this.processing=null;this.restoring=null;this.version=null;this.kind=null;this.persisted=false;this.missingTypes=new Set();this.packs=[];this.revision=0;}
  subscribe(fn){this.callbacks.add(fn);return ()=>this.callbacks.delete(fn);}
  notify(){for(const fn of this.callbacks){try{fn(this.info());}catch{}}}
  info(){
