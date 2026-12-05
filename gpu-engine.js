@@ -223,7 +223,7 @@
      if(!this.active||!this.canvas.isConnected){clearInterval(this.timer);this.timer=null;return;}
      if(typeof document!=='undefined'&&document.hidden)return;
      if(this.lastBuild&&this.lastOptions)this.draw(this.lastBuild,this.lastOptions);
-    },100);
+    },50);
    }
    this.chunks=data.chunks.map(c=>this.makeChunk(c));
    gl.bindBuffer(gl.ARRAY_BUFFER,this.lineBuffer);gl.bufferData(gl.ARRAY_BUFFER,data.outlines,gl.STATIC_DRAW);
