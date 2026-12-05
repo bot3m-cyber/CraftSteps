@@ -251,7 +251,7 @@
       }
     }
   }
-  function draftFromParsed(parsed,name,{maxPerStep=9}={}){
+  function draftFromParsed(parsed,name,{maxPerStep=9,mode='legacy'}={}){
     if(!Number.isInteger(maxPerStep)||maxPerStep<1||maxPerStep>256)fail('Schrittgröße muss zwischen 1 und 256 liegen.');
     const core=(typeof globalThis!=='undefined'&&globalThis.CraftStepsCore)||(typeof require==='function'?require('./core.js'):null);
     if(!core)fail('CraftSteps-Core fehlt.');
@@ -264,7 +264,10 @@
       return {x:b.x,y:b.y,z:b.z,type:b.type,blockState:b.blockState,properties:b.properties,blockId:b.blockId,phase:Math.max(0,b.y-(doorPart?1:0)),part:doorPart||bedPart,atomicId:groupId};
     });
     const id='local-'+(globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+'-'+Math.random().toString(36).slice(2));
-    const draft={id,name:safeName,description:'Lokaler Import-Entwurf – Materialregeln und Bauschritte müssen noch geprüft werden.',category:'Häuser',difficulty:'Mittel',width:parsed.width,depth:parsed.length,height:parsed.height,blocks,steps:core.generateSteps(blocks,maxPerStep),tags:['importiert'],editions:['Java'],version:'DataVersion '+parsed.dataVersion,updated:new Date().toISOString().slice(0,10),author:'Lokaler Entwurf',verified:'NICHT geprüft',draft:true,importFormat:`${parsed.format} v${parsed.version}`,warnings:[...parsed.warnings],maxPerStep};
+    const smart=mode!=='legacy'?(typeof globalThis!=='undefined'&&globalThis.CraftStepsSmartBuild)||(typeof require==='function'?require('./smart-build.js'):null):null;
+    if(mode!=='legacy'&&!smart)fail('Smart-Build-Engine wurde nicht geladen.');
+    const ordered=smart?smart.generate(blocks,{mode,maxPerStep}):{steps:core.generateSteps(blocks,maxPerStep),warnings:[]};
+    const draft={id,name:safeName,description:'Lokaler Import-Entwurf – Materialregeln und Bauschritte müssen noch geprüft werden.',category:'Häuser',difficulty:'Mittel',width:parsed.width,depth:parsed.length,height:parsed.height,blocks,steps:ordered.steps,tags:['importiert'],editions:['Java'],version:'DataVersion '+parsed.dataVersion,updated:new Date().toISOString().slice(0,10),author:'Lokaler Entwurf',verified:'NICHT geprüft',draft:true,importFormat:`${parsed.format} v${parsed.version}`,warnings:[...parsed.warnings,...ordered.warnings],maxPerStep,guideMode:mode};
     registerMaterials(draft,core.MATERIALS);
     core.validateBuild(draft);
     return draft;
