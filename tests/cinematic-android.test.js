@@ -44,7 +44,7 @@ test('Android package is a local offline WebView app with user-selected file sup
   assert.match(gradle,/applicationId 'com\.bot3m\.craftsteps'/);
   assert.match(yaml,/assembleDebug/);
   assert.match(yaml,/apksigner/);
-  assert.match(yaml,/CraftSteps-v0\.11\.0\.apk/);
+  assert.match(yaml,/CraftSteps-v0\.12\.0\.apk/);
 });
 
 test('all offline page and stylesheet references exist for APK packaging',()=>{
