@@ -317,7 +317,7 @@
     loadedTextures:this.scene.images.length-1,animatedTextures:this.animations.length,missingModels:this.scene.missing,drawCalls:calls,
     gpuBuffersBytes:this.scene.bytes,atlasBytes:this.atlas.bytes,chunks:this.scene.chunks.length,
     visibleChunks:visible,fps:fps&&Number.isFinite(fps)?Math.round(fps):null,
-    profile:opts.profile||'Balanced',daylight:opts.daylight||'noon',projection:opts.projection||'perspective'};
+    profile:opts.profile||'Balanced',daylight:opts.daylight||'noon',projection:opts.projection||'perspective',cameraYaw:opts.yaw??Math.PI/4,cameraPitch:opts.pitch??.6};
    this.metrics=stats;return stats;
   }
   dispose(){
