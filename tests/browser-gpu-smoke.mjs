@@ -25,7 +25,9 @@ try{
  await page.locator('[data-action="guide"]').click();
  assert.ok(await page.locator('#cs-stage').count()>0,'guide has a build scene');
  const toggle=page.locator('[data-action="switch-mode"]');
- await toggle.first().click();
+ // v0.12 opens directly in 3D when WebGL2 exists. Only switch if the
+ // current build guide actually starts in the image/2D fallback mode.
+ if(await page.locator('#cs-stage').getAttribute('data-gpu')!=='true')await toggle.first().click();
  await page.waitForTimeout(500);
  const state=await page.evaluate(()=>{
   const canvas=document.querySelector('#cs-stage');
