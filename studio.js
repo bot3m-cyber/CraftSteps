@@ -3,6 +3,7 @@
 'use strict';
 const importer=window.CraftStepsSchem,core=window.CraftStepsCore,store=window.CraftStepsDrafts,visuals=window.CraftStepsVisuals,gpu=window.CraftStepsGPU;
 const status=document.querySelector('#studio-status'),preview=document.querySelector('#preview');
+const gpuReady=!!gpu?.supported?.();
 let parsed=null,loading=false,viewYaw=Math.PI/4,viewPitch=.58;
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function report(message,cls=''){status.className='studio-status '+cls;status.textContent=message;}
@@ -32,7 +33,7 @@ function drawPreviews(){
  svgCellCanvas();
  const canvas=document.querySelector('#import-3d'),draft=window.__craftstepsPreviewDraft;
  if(canvas&&draft){
-  if(gpu?.supported?.()){
+  if(gpuReady){
    try{
     const manager=window.CraftStepsAssets?.manager,info=manager?.info?.()||{};
     gpu.draw(canvas,draft,{yaw:viewYaw,pitch:viewPitch,zoom:1,context:'preview',manager,
