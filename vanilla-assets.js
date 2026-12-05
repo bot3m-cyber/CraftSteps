@@ -167,7 +167,7 @@ class AssetManager {
    this.invalidate();this.errors=[];
    this.status='ready';this.notify();
    if(persist){
-     try{await persistFile(file);this.persisted=true;}
+     try{await persistFile(file);this.persisted=true;try{await globalThis.navigator?.storage?.persist?.();}catch{}}
      catch(e){this.reportError('Originaltexturen sind aktiv, aber nach dem Neuladen eventuell weg: '+e.message);this.persisted=false;}
      this.notify();
    }
@@ -301,7 +301,7 @@ class AssetManager {
  }
  key(block){const p=properties(block),type=stateId(block),variant=hashSeed([type,block?.x||0,block?.y||0,block?.z||0].join('|'))%16;return type+'['+Object.entries(p).sort(([a],[b])=>a.localeCompare(b)).map(([a,b])=>a+'='+b).join(',')+']@'+variant;}
  get(block){return this.dataCache.get(this.key(block))||null;}
- async ensure(blocks){if(!this.zip||!Array.isArray(blocks))return;const epoch=this.revision,unique=new Map();for(const b of blocks){const key=this.key(b);if(!unique.has(key))unique.set(key,b);}const keys=[...unique.keys()];
+ async ensure(blocks){if((!this.zip&&!this.packs.some(p=>p.enabled))||!Array.isArray(blocks))return;const epoch=this.revision,unique=new Map();for(const b of blocks){const key=this.key(b);if(!unique.has(key))unique.set(key,b);}const keys=[...unique.keys()];
   const queue=keys.filter(k=>!this.dataCache.has(k)&&!this.pending.has(k)).slice(0,1200);if(!queue.length)return;
   const workers=Array.from({length:Math.min(5,queue.length)},async()=>{while(queue.length){const key=queue.shift(),block=unique.get(key);this.pending.add(key);try{const result=await this.build(block)||[];if(epoch===this.revision)this.dataCache.set(key,result);}catch(e){if(epoch===this.revision){this.dataCache.set(key,[]);this.missingTypes.add(stateId(block));this.reportError(key+': '+e.message);}}finally{this.pending.delete(key);}}});await Promise.all(workers);if(epoch===this.revision)this.notify();
  }
