@@ -62,7 +62,7 @@ try{
   const manager=window.CraftStepsAssets?.manager,gpu=window.CraftStepsGPU;
   if(!manager||!gpu)throw Error('Asset/GPU modules unavailable.');
   const file=new File([new Uint8Array(buffer)],'minecraft-1.21.1.jar',{type:'application/java-archive'});
-  await manager.load(file,{persist:false});
+  await manager.load(file,{persist:true});
   const blocks=[
    {x:0,y:0,z:0,type:'stone',blockId:'minecraft:stone',properties:{}},
    {x:2,y:0,z:0,type:'oak_stairs',blockId:'minecraft:oak_stairs',properties:{facing:'north',half:'bottom'}},
@@ -76,6 +76,7 @@ try{
   document.body.appendChild(canvas);
   const gl=canvas.getContext('webgl2');
   const build={id:'owned-pixel-test',blocks,width:7,height:1,depth:1};
+  window.__testBuild=build;window.__testCanvas=canvas;
   const stats=gpu.draw(canvas,build,{manager,blocks,profile:'Balanced',yaw:Math.PI/4,pitch:.6,zoom:1,sceneKey:'owned-textures-1'});
   gl.finish();
   const pixels=new Uint8Array(canvas.width*canvas.height*4);gl.readPixels(0,0,canvas.width,canvas.height,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
@@ -99,5 +100,34 @@ try{
  assert.equal(result.stats.blocks,4);
  assert.equal(result.stats.animatedTextures,1,'animated PNG strip is rendered as live GPU texture, not squeezed');
  assert.deepEqual(errors,[]);
+ // Regression: the first frame after a cache reset may still have neutral
+ // placeholders. WebGL must hydrate models/PNGs and repaint automatically.
+ const before=await page.evaluate(()=>{
+  const m=window.CraftStepsAssets.manager,g=window.CraftStepsGPU;
+  m.invalidate();
+  return g.draw(window.__testCanvas,window.__testBuild,{
+   manager:m,blocks:window.__testBuild.blocks,
+   profile:'Balanced',yaw:Math.PI/4,pitch:.6,zoom:1,
+   sceneKey:'owned-textures-1'
+  });
+ });
+ assert.ok(before.missingModels>=3,'regression starts with unloaded blocks');
+ await page.waitForFunction(()=>{
+  const g=window.CraftStepsGPU,canvas=window.__testCanvas;
+  const stats=g.diagnostics(canvas);
+  return stats?.missingModels===0&&stats?.loadedTextures>=4;
+ },null,{timeout:12000});
+ const after=await page.evaluate(()=>window.CraftStepsGPU.diagnostics(window.__testCanvas));
+ assert.equal(after.missingModels,0);
+ await page.locator('#test-owned-texture-proof').screenshot({path:'browser-artifacts/auto-recovered-textures-after-cache-reset.png'});
+ // Ensure users never need to choose the same original client again if the
+ // device allows IndexedDB storage (no redistribution in the web bundle).
+ await page.reload({waitUntil:'domcontentloaded'});
+ await page.waitForFunction(()=>window.CraftStepsAssets?.manager?.info?.().ready,null,{timeout:12000});
+ const restored=await page.evaluate(()=>window.CraftStepsAssets.manager.info());
+ assert.equal(restored.source,'minecraft-1.21.1.jar');
+ assert.equal(restored.persisted,true);
+ await fs.writeFile('browser-artifacts/texture-recovery.json',JSON.stringify({before,after,restored:{ready:restored.ready,persisted:restored.persisted,source:restored.source,version:restored.version}},null,2));
  console.log('GPU ORIGINAL-ASSET PIPELINE (licensed synthetic textures):',JSON.stringify(result));
+ console.log('GPU TEXTURE AUTO RECOVERY + OFFLINE RESTORE:',JSON.stringify({before:before.missingModels,after:after.loadedTextures,persisted:restored.persisted}));
 }finally{await browser.close();}
