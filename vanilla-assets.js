@@ -239,6 +239,31 @@ class AssetManager {
       img.src=url;
     });
   }
+  if(epoch===this.revision)// Vanilla animated spritesheets stack their square frames vertically.
+  // Never stretch the entire sheet to one block face or exhaust the GPU atlas.
+  if(bitmap.height>bitmap.width && bitmap.height%bitmap.width===0){
+   const side=bitmap.width,frames=Math.min(256,bitmap.height/side);
+   if(typeof document!=='undefined'){
+    const square=document.createElement('canvas');square.width=side;square.height=side;
+    const context=square.getContext('2d');if(!context)throw Error('Animierte Textur konnte nicht gelesen werden.');
+    context.imageSmoothingEnabled=false;
+    context.drawImage(bitmap,0,0,side,side,0,0,side,side);
+    square.craftstepsAnimation={sheet:bitmap,frames,frameMs:100,indices:Array.from({length:frames},(_,i)=>i)};
+    try{
+     const mcmeta=await this.json(path+'.mcmeta');
+     if(mcmeta?.animation){
+      const a=mcmeta.animation;
+      square.craftstepsAnimation.frameMs=Math.max(50,Math.min(5000,50*(Number(a.frametime)||2)));
+      if(Array.isArray(a.frames)&&a.frames.length<1000){
+       square.craftstepsAnimation.indices=a.frames.map(frame=>Number(typeof frame==='number'?frame:frame?.index)).filter(n=>Number.isInteger(n)&&n>=0&&n<frames);
+      }
+     }
+    }catch(error){this.reportError('Ungültige Animation-Metadaten '+path+': '+error.message);}
+    bitmap=square;
+   }else if(typeof createImageBitmap==='function'){
+    bitmap=await createImageBitmap(bitmap,0,0,side,side);
+   }
+  }
   if(epoch===this.revision)this.imageCache.set(path,bitmap);return bitmap;
  }
  async build(block){const type=stateId(block),props=properties(block);const spec=await this.json(sanitizeName(type,'blockstates')+'.json');if(!spec){this.missingTypes.add(type);return null;}const seed=[type,block?.x||0,block?.y||0,block?.z||0].join('|'),selectors=chooseVariants(spec,props,seed);const output=[];
