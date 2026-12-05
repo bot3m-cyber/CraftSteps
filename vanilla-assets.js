@@ -184,7 +184,7 @@ class AssetManager {
  }
  invalidate(){this.revision++;this.dataCache.clear();this.jsonCache.clear();this.imageCache.clear();this.missingTypes.clear();this.pending.clear();this.notify();}
  archiveFor(path){for(let i=this.packs.length-1;i>=0;i--){const p=this.packs[i];if(p.enabled&&p.archive.has(path))return p.archive;}return this.zip?.has(path)?this.zip:null;}
- async json(path){if(this.jsonCache.has(path))return this.jsonCache.get(path);const archive=this.archiveFor(path);const result=archive?await archive.json(path):null;this.jsonCache.set(path,result);return result;}
+ async json(path){if(this.jsonCache.has(path))return this.jsonCache.get(path);const epoch=this.revision,archive=this.archiveFor(path);const result=archive?await archive.json(path):null;if(epoch===this.revision)this.jsonCache.set(path,result);return result;}
  async addPack(file,{persist=true,restored=false,id=null,enabled=true}={}){
   const archive=await ZipArchive.open(file,{partial:true});
   const kind=/\.jar$/i.test(file.name||'')?'mod-jar':'resource-pack';
@@ -217,7 +217,7 @@ class AssetManager {
  async image(path){
   if(!path||!this.archiveFor(path))return null;
   if(this.imageCache.has(path))return this.imageCache.get(path);
-  const bytes=await this.archiveFor(path).bytes(path),blob=new Blob([bytes],{type:'image/png'});
+  const epoch=this.revision,bytes=await this.archiveFor(path).bytes(path),blob=new Blob([bytes],{type:'image/png'});
   let bitmap=null;
   if(typeof createImageBitmap==='function'){
     try{bitmap=await createImageBitmap(blob);}catch(error){
@@ -235,7 +235,7 @@ class AssetManager {
       img.src=url;
     });
   }
-  this.imageCache.set(path,bitmap);return bitmap;
+  if(epoch===this.revision)this.imageCache.set(path,bitmap);return bitmap;
  }
  async build(block){const type=stateId(block),props=properties(block);const spec=await this.json(sanitizeName(type,'blockstates')+'.json');if(!spec){this.missingTypes.add(type);return null;}const seed=[type,block?.x||0,block?.y||0,block?.z||0].join('|'),selectors=chooseVariants(spec,props,seed);const output=[];
   for(const selected of selectors){const m=await this.model(selected.model);if(!m)continue;const elements=[];
@@ -253,9 +253,9 @@ class AssetManager {
  }
  key(block){const p=properties(block),type=stateId(block),variant=hashSeed([type,block?.x||0,block?.y||0,block?.z||0].join('|'))%16;return type+'['+Object.entries(p).sort(([a],[b])=>a.localeCompare(b)).map(([a,b])=>a+'='+b).join(',')+']@'+variant;}
  get(block){return this.dataCache.get(this.key(block))||null;}
- async ensure(blocks){if(!this.zip||!Array.isArray(blocks))return;const unique=new Map();for(const b of blocks){const key=this.key(b);if(!unique.has(key))unique.set(key,b);}const keys=[...unique.keys()];
+ async ensure(blocks){if(!this.zip||!Array.isArray(blocks))return;const epoch=this.revision,unique=new Map();for(const b of blocks){const key=this.key(b);if(!unique.has(key))unique.set(key,b);}const keys=[...unique.keys()];
   const queue=keys.filter(k=>!this.dataCache.has(k)&&!this.pending.has(k)).slice(0,1200);if(!queue.length)return;
-  const workers=Array.from({length:Math.min(5,queue.length)},async()=>{while(queue.length){const key=queue.shift(),block=unique.get(key);this.pending.add(key);try{this.dataCache.set(key,await this.build(block)||[]);}catch(e){this.dataCache.set(key,[]);this.missingTypes.add(stateId(block));this.reportError(key+': '+e.message);}finally{this.pending.delete(key);}}});await Promise.all(workers);this.notify();
+  const workers=Array.from({length:Math.min(5,queue.length)},async()=>{while(queue.length){const key=queue.shift(),block=unique.get(key);this.pending.add(key);try{const result=await this.build(block)||[];if(epoch===this.revision)this.dataCache.set(key,result);}catch(e){if(epoch===this.revision){this.dataCache.set(key,[]);this.missingTypes.add(stateId(block));this.reportError(key+': '+e.message);}}finally{this.pending.delete(key);}}});await Promise.all(workers);if(epoch===this.revision)this.notify();
  }
 }
 function indexedDBAvailable(){return typeof indexedDB!=='undefined';}
