@@ -10,7 +10,7 @@ const items=core.builds;
 const get=(key,defaultValue)=>{try{return JSON.parse(localStorage.getItem('craftsteps:'+key))??defaultValue;}catch{return defaultValue;}};
 const save=(key,value)=>{try{localStorage.setItem('craftsteps:'+key,JSON.stringify(value));}catch{}};
 const st={screen:'home',id:null,step:1,category:'Alle',query:'',mode:'image',yaw:Math.PI/4,pitch:.6,zoom:1,
-  favorites:get('favorites',[]),progress:get('progress',{}),view:'all',animate:true,playing:false,gpuProfile:get('gpuProfile','Balanced'),gpuProjection:get('gpuProjection','perspective')};
+  favorites:get('favorites',[]),progress:get('progress',{}),view:'all',animate:true,playing:false,gpuProfile:get('gpuProfile','Balanced'),gpuProjection:get('gpuProjection','perspective'),daylight:get('gpuDaylight','noon')};
 let frameToken=0,reveal=1,lastStage=null,playTimer=null,toastTimer=null,drag=null;
 const build=()=>items.find(b=>b.id===st.id)||items[0];
 function message(text){
@@ -109,7 +109,7 @@ function guide(){
  '<button data-action="switch-mode" class="'+(st.mode==='3d'?'active':'')+'">3D drehen</button>'+
  '<button data-action="replay">↻ Animation</button>'+
  '<button data-action="autoplay">'+(st.playing?'Ⅱ Pause':'▶ Automatisch')+'</button></div>'+
- (st.mode==='3d'?'<div class="cs-gpu-tools"><label>Kamera <select id="cs-gpu-projection"><option value="perspective" '+(st.gpuProjection==='perspective'?'selected':'')+'>Perspektive</option><option value="orthographic" '+(st.gpuProjection==='orthographic'?'selected':'')+'>Isometrisch</option></select></label><label>Grafik <select id="cs-gpu-profile">'+['Performance','Balanced','Vanilla','Cinematic','Ultra'].map(x=>'<option value="'+x+'" '+(st.gpuProfile===x?'selected':'')+'>'+x+'</option>').join('')+'</select></label></div>':'')+
+ (st.mode==='3d'?'<div class="cs-gpu-tools"><label>Kamera <select id="cs-gpu-projection"><option value="perspective" '+(st.gpuProjection==='perspective'?'selected':'')+'>Perspektive</option><option value="orthographic" '+(st.gpuProjection==='orthographic'?'selected':'')+'>Isometrisch</option></select></label><label>Grafik <select id="cs-gpu-profile">'+['Performance','Balanced','Vanilla','Cinematic','Ultra'].map(x=>'<option value="'+x+'" '+(st.gpuProfile===x?'selected':'')+'>'+x+'</option>').join('')+'</select></label><label>Tageszeit <select id="cs-gpu-daylight">'+[['dawn','Morgen'],['noon','Tag'],['dusk','Abend'],['night','Nacht']].map(([value,label])=>'<option value="'+value+'" '+(st.daylight===value?'selected':'')+'>'+label+'</option>').join('')+'</select></label></div>':'')+
  '<section class="cs-material-block"><h3>Blöcke</h3>'+materialHTML(materials)+
  (st.mode==='3d'?'<p class="cs-tip">Mit dem Finger drehen, auch unter die Plattform; mit +/− zoomen.</p>':'<p class="cs-tip">Der Bildmodus zeigt eine feste Bauperspektive wie in einer Fotoanleitung.</p>')+
  '</section></div>'+
@@ -170,7 +170,7 @@ function drawStage(){
   try{
    const info=assets?.info?.()||{};
    gpu.draw(canvas,b,{...options,manager:assets,fallback:visuals,
-    projection:st.gpuProjection,profile:st.gpuProfile,
+    projection:st.gpuProjection,profile:st.gpuProfile,daylight:st.daylight,
     sceneKey:b.id+'|'+st.step+'|'+info.source+'|'+info.revision+'|'+info.models+'|'+info.images
    });
    canvas.parentElement?.querySelector('.cs-gpu-error')?.remove();
@@ -316,6 +316,7 @@ root.addEventListener('change',async event=>{
  }
  if(event.target.id==='cs-gpu-projection'){st.gpuProjection=event.target.value;save('gpuProjection',st.gpuProjection);render();return;}
  if(event.target.id==='cs-gpu-profile'){st.gpuProfile=event.target.value;save('gpuProfile',st.gpuProfile);render();return;}
+ if(event.target.id==='cs-gpu-daylight'){st.daylight=event.target.value;save('gpuDaylight',st.daylight);render();return;}
  if(event.target.id!=='cs-file')return;
  const file=event.target.files?.[0];if(!file)return;
  message('Lese Originaltexturen aus deiner Datei …');
