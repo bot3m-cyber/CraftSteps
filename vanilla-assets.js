@@ -160,8 +160,7 @@ class AssetManager {
    this.kind=classifyArchive(file);
    this.version=detectVersion(file.name,versionMeta);
    this.persisted=!!restored;
-   this.dataCache.clear();this.jsonCache.clear();this.imageCache.clear();
-   this.missingTypes.clear();this.errors=[];
+   this.invalidate();this.errors=[];
    this.status='ready';this.notify();
    if(persist){
      try{await persistFile(file);this.persisted=true;}
@@ -174,25 +173,51 @@ class AssetManager {
  async restore(){
    if(this.restoring)return this.restoring;
    this.restoring=(async()=>{try{
-     const file=await savedFile();if(file)await this.load(file,{persist:false,restored:true});
+     const file=await savedFile();if(file)await this.load(file,{persist:false,restored:true});await this.restorePacks();
    }catch(e){this.reportError('Gespeicherte Minecraft-Datei konnte nicht wiederhergestellt werden: '+e.message);this.notify();}})();
    return this.restoring;
  }
  async clear(){
    this.zip=null;this.source='';this.kind=null;this.version=null;this.persisted=false;this.status='none';
-   this.dataCache.clear();this.jsonCache.clear();this.imageCache.clear();this.missingTypes.clear();this.errors=[];
+   this.invalidate();this.errors=[];
    try{await deleteFile();}finally{this.notify();}
  }
- async json(path){if(this.jsonCache.has(path))return this.jsonCache.get(path);const result=await this.zip.json(path);this.jsonCache.set(path,result);return result;}
+ invalidate(){this.revision++;this.dataCache.clear();this.jsonCache.clear();this.imageCache.clear();this.missingTypes.clear();this.pending.clear();this.notify();}
+ archiveFor(path){for(let i=this.packs.length-1;i>=0;i--){const p=this.packs[i];if(p.enabled&&p.archive.has(path))return p.archive;}return this.zip?.has(path)?this.zip:null;}
+ async json(path){if(this.jsonCache.has(path))return this.jsonCache.get(path);const archive=this.archiveFor(path);const result=archive?await archive.json(path):null;this.jsonCache.set(path,result);return result;}
+ async addPack(file,{persist=true,restored=false,id=null,enabled=true}={}){
+  const archive=await ZipArchive.open(file,{partial:true});
+  const kind=/\.jar$/i.test(file.name||'')?'mod-jar':'resource-pack';
+  const uid=id||('pack-'+Math.random().toString(36).slice(2)+'-'+Date.now().toString(36));
+  const entry={id:uid,name:file.name||'Ressourcenpaket',enabled:!!enabled,kind,archive,file,persisted:!!restored};
+  if(this.packs.some(p=>p.id===uid))throw Error('Paket-ID bereits vorhanden.');
+  this.packs.push(entry);
+  this.invalidate();
+  if(persist){try{await withDB('readwrite',s=>s.put(file,'pack:'+uid));entry.persisted=true;}catch(e){this.reportError('Ressourcenpaket nicht dauerhaft gespeichert: '+e.message);}}
+  await this.savePackOrder();return this.info();
+ }
+ async savePackOrder(){try{await withDB('readwrite',s=>s.put(this.packs.filter(p=>p.persisted).map(p=>({id:p.id,name:p.name,enabled:p.enabled,kind:p.kind})), 'packs:index'));}catch(e){this.reportError('Paket-Reihenfolge nicht gespeichert: '+e.message);}}
+ async setPackEnabled(id,enabled){const pack=this.packs.find(p=>p.id===id);if(!pack)throw Error('Paket nicht gefunden.');pack.enabled=!!enabled;this.invalidate();await this.savePackOrder();return this.info();}
+ async movePack(id,direction){const i=this.packs.findIndex(p=>p.id===id);if(i<0)throw Error('Paket nicht gefunden.');const j=i+Math.sign(direction);if(j<0||j>=this.packs.length)return this.info();[this.packs[i],this.packs[j]]=[this.packs[j],this.packs[i]];this.invalidate();await this.savePackOrder();return this.info();}
+ async removePack(id){const i=this.packs.findIndex(p=>p.id===id);if(i<0)return this.info();this.packs.splice(i,1);this.invalidate();try{await withDB('readwrite',s=>s.delete('pack:'+id));}catch(e){this.reportError('Paketdatei konnte lokal nicht gelöscht werden: '+e.message);}await this.savePackOrder();return this.info();}
+ async restorePacks(){
+  let records=[];try{records=await withDB('readonly',s=>s.get('packs:index'))||[];}catch{return;}
+  for(const record of records.slice(0,40)){
+   if(!record?.id||this.packs.some(p=>p.id===record.id))continue;
+   try{const file=await withDB('readonly',s=>s.get('pack:'+record.id));if(file)await this.addPack(file,{persist:false,restored:true,id:record.id,enabled:record.enabled});}
+   catch(e){this.reportError('Ressourcenpaket '+String(record.name||record.id)+' konnte nicht geladen werden: '+e.message);}
+  }
+ }
+
  async model(path,seen=new Set()){
   const filename=sanitizeName(path,'models')+'.json';if(seen.has(filename)||seen.size>16)throw Error('Ungültige Model-Vererbung');seen.add(filename);const json=await this.json(filename);if(!json)return null;
   const base=json.parent?await this.model(json.parent,new Set(seen)):null;
   return {textures:{...(base?.textures||{}),...(json.textures||{})},elements:json.elements??base?.elements??[],ambientocclusion:json.ambientocclusion??base?.ambientocclusion??true};
  }
  async image(path){
-  if(!path||!this.zip?.has(path))return null;
+  if(!path||!this.archiveFor(path))return null;
   if(this.imageCache.has(path))return this.imageCache.get(path);
-  const bytes=await this.zip.bytes(path),blob=new Blob([bytes],{type:'image/png'});
+  const bytes=await this.archiveFor(path).bytes(path),blob=new Blob([bytes],{type:'image/png'});
   let bitmap=null;
   if(typeof createImageBitmap==='function'){
     try{bitmap=await createImageBitmap(blob);}catch(error){
@@ -212,7 +237,7 @@ class AssetManager {
   }
   this.imageCache.set(path,bitmap);return bitmap;
  }
- async build(block){const type=stateId(block),props=properties(block);const spec=await this.json(BASE+'blockstates/'+type+'.json');if(!spec){this.missingTypes.add(type);return null;}const seed=[type,block?.x||0,block?.y||0,block?.z||0].join('|'),selectors=chooseVariants(spec,props,seed);const output=[];
+ async build(block){const type=stateId(block),props=properties(block);const spec=await this.json(sanitizeName(type,'blockstates')+'.json');if(!spec){this.missingTypes.add(type);return null;}const seed=[type,block?.x||0,block?.y||0,block?.z||0].join('|'),selectors=chooseVariants(spec,props,seed);const output=[];
   for(const selected of selectors){const m=await this.model(selected.model);if(!m)continue;const elements=[];
    for(const e of m.elements.slice(0,64)){
      if(!Array.isArray(e.from)||!Array.isArray(e.to)||e.from.length!==3||e.to.length!==3)continue;
