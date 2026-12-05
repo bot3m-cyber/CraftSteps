@@ -60,3 +60,20 @@ test('all offline page and stylesheet references exist for APK packaging',()=>{
     assert.ok(manifest.includes(name),name+' missing from APK');
   }
 });
+
+test('native Android original Minecraft assets require an explicit download and remain private with integrity verification',()=>{
+  const java=read('android/app/src/main/java/com/bot3m/craftsteps/MainActivity.java');
+  const js=read('cinematic.js');
+  assert.match(java,/addJavascriptInterface\(new OfficialAssetsBridge\(\), "CraftStepsAndroid"\)/);
+  assert.match(java,/@JavascriptInterface\s+public void downloadOfficialClient\(\)/);
+  assert.match(java,/CLIENT_SHA256/);
+  assert.match(java,/MessageDigest\.getInstance\("SHA-256"\)/);
+  assert.match(java,/new File\(getFilesDir\(\), "minecraft-assets"\)/);
+  assert.match(java,/addPathHandler\("\/assets\/minecraft\/",/);
+  assert.match(java,/conn\.setInstanceFollowRedirects\(false\)/);
+  assert.match(js,/androidAssets\.downloadOfficialClient\(\)/);
+  assert.match(js,/restoreAndroidAssets\(\)/);
+  assert.match(js,/assets\.load\(jar,\{persist:false,restored:true\}\)/);
+  assert.match(js,/data-action="assets-help"/);
+  assert.doesNotMatch(read('.github/workflows/android-apk.yml'),/cp .*client\.jar/);
+});
