@@ -300,7 +300,7 @@ function drawCanvas(canvas){
    const stats=gpu.draw(canvas,build,{...options,
     manager:assetManager,fallback:visuals,
     profile:state.gpuProfile,projection:state.gpuProjection,
-    sceneKey:build.id+'|'+n+'|'+motion.reverse+'|'+blocks.length+'|'+highlights.length+'|'+version.source+'|'+version.models+'|'+version.images
+    sceneKey:build.id+'|'+n+'|'+motion.reverse+'|'+blocks.length+'|'+highlights.length+'|'+version.source+'|'+version.revision+'|'+version.models+'|'+version.images
    });
    const message=canvas.parentElement?.querySelector('.gpu-feedback');if(message)message.remove();
    const panel=document.querySelector('.immersive3d .gpu-stats');
