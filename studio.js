@@ -8,7 +8,7 @@ let parsed=null,loading=false,viewYaw=Math.PI/4,viewPitch=.58;
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function report(message,cls=''){status.className='studio-status '+cls;status.textContent=message;}
 function nameFromFile(filename){return filename.replace(/\.(schem|litematic|schematic)$/i,'').replace(/[_-]/g,' ').slice(0,70)||'Mein Minecraft-Bauwerk';}
-function getForm(){const name=document.querySelector('#draft-name'),cat=document.querySelector('#draft-category'),diff=document.querySelector('#draft-difficulty'),size=document.querySelector('#draft-size');return {name:name?.value,category:cat?.value,difficulty:diff?.value,maxPerStep:Number(size?.value)};}
+function getForm(){const name=document.querySelector('#draft-name'),cat=document.querySelector('#draft-category'),diff=document.querySelector('#draft-difficulty'),size=document.querySelector('#draft-size'),mode=document.querySelector('#draft-mode');return {name:name?.value,category:cat?.value,difficulty:diff?.value,maxPerStep:Number(size?.value),mode:mode?.value||'smart'};}
 function svgCellCanvas(){const canvas=document.querySelector('#plan-preview');if(!canvas||!parsed)return;
  const ratio=Math.min(window.devicePixelRatio||1,2),rect=canvas.getBoundingClientRect(),width=Math.max(250,rect.width),height=Math.max(170,rect.height),ctx=canvas.getContext('2d');
  canvas.width=width*ratio;canvas.height=height*ratio;ctx.scale(ratio,ratio);
@@ -51,7 +51,7 @@ function drawPreviews(){
  visuals?.drawIcons(document);
 }
 function renderPreview(filename){if(!parsed)return;
- const draft=importer.draftFromParsed(parsed,nameFromFile(filename));
+ const draft=importer.draftFromParsed(parsed,nameFromFile(filename),{mode:'smart',maxPerStep:parsed.blocks.length>25000?128:parsed.blocks.length>5000?64:9});
  window.__craftstepsPreviewDraft=draft;
  const counts=Object.entries(core.countMaterials(draft.blocks)).sort((a,b)=>b[1]-a[1]);
  const unique=counts.length;
@@ -64,6 +64,7 @@ function renderPreview(filename){if(!parsed)return;
  <form id="draft-form" class="studio-form"><div class="studio-field wide"><label for="draft-name"><strong>Name</strong></label><input id="draft-name" maxlength="70" required value="${esc(nameFromFile(filename))}"/></div>
  <div class="studio-field"><label for="draft-category"><strong>Kategorie</strong></label><select id="draft-category">${['Häuser','Burgen','Farmen','Portale','Dekoration','Statuen','Redstone','Survival-Basen','Innenräume','Natur','Mittelalter'].map(c=>`<option value="${c}">${c}</option>`).join('')}</select></div>
  <div class="studio-field"><label for="draft-difficulty"><strong>Schwierigkeit</strong></label><select id="draft-difficulty"><option>Leicht</option><option selected>Mittel</option><option>Schwer</option></select></div>
+ <div class="studio-field wide"><label for="draft-mode"><strong>Baureihenfolge</strong><small>Smart Build berücksichtigt vorhandene Befestigungsblöcke und hält Türen und Betten zusammen. Die Heuristik muss bei komplexen Bauwerken überprüft werden.</small></label><select id="draft-mode"><option value="smart" selected>Smart Build (Beta)</option><option value="beginner">Anfänger</option><option value="normal">Normal</option><option value="expert">Experte</option><option value="block">Block für Block</option><option value="layer">Ebene für Ebene</option><option value="custom">Benutzerdefiniert</option><option value="legacy">Bisherige Reihenfolge</option></select></div>
  <div class="studio-field wide"><label for="draft-size"><strong>Maximale Blöcke pro Rohschritt</strong><small>1–256 · Die automatische Reihenfolge ist noch nicht bautechnisch geprüft.</small></label><input id="draft-size" type="number" min="1" max="256" step="1" value="${parsed.blocks.length>25000?128:parsed.blocks.length>5000?64:9}" required/></div>
  <div class="wide studio-actions"><button class="studio-btn" type="submit" id="save-draft">Privaten Entwurf speichern</button><span class="studio-muted">Das Bauwerk wird lokal im aktuellen Browser gespeichert, nicht öffentlich hochgeladen.</span></div></form>`;
  requestAnimationFrame(drawPreviews);
@@ -115,7 +116,7 @@ async function handleImport(file){
  finally{loading=false;}
 }
 async function onSave(){if(!parsed||loading)return;const fields=getForm();if(!fields.name?.trim())return report('Bitte Namen eingeben.','error');
- try{loading=true;const draft=importer.draftFromParsed(parsed,fields.name,{maxPerStep:fields.maxPerStep});draft.category=fields.category;draft.difficulty=fields.difficulty;await store.save(draft);report('Entwurf lokal gespeichert. Öffne die Galerie, um die Bauanleitung zu prüfen.','good');await renderDrafts();location.href='index.html#'+encodeURIComponent(draft.id);}
+ try{loading=true;const draft=importer.draftFromParsed(parsed,fields.name,{maxPerStep:fields.maxPerStep,mode:fields.mode});draft.category=fields.category;draft.difficulty=fields.difficulty;await store.save(draft);report('Entwurf lokal gespeichert. Öffne die Galerie, um die Bauanleitung zu prüfen.','good');await renderDrafts();location.href='index.html#'+encodeURIComponent(draft.id);}
  catch(e){report('Entwurf konnte nicht gespeichert werden: '+e.message,'error');}
  finally{loading=false;}
 }
