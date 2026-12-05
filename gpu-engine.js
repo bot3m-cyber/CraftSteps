@@ -232,7 +232,19 @@
    if(manager?.info?.().ready&&!this.loading){
     const unprepared=contextual.some(b=>manager.get(b)===null);
     if(unprepared){
-     this.loading=Promise.resolve().then(()=>manager.ensure(contextual)).catch(()=>{}).finally(()=>{this.loading=null;});
+     const sceneKey=key;
+     this.loading=Promise.resolve().then(()=>manager.ensure(contextual)).catch(error=>{
+      console.warn('CraftSteps: Minecraft-Modelle konnten nicht geladen werden:',error);
+     }).finally(()=>{
+      this.loading=null;
+      // BuildScene initially sees missing models. An explicit sceneKey must not
+      // retain the gray fallback geometry after async PNG/JSON parsing finishes.
+      if(this.active&&this.key===sceneKey&&this.canvas.isConnected&&this.lastBuild&&this.lastOptions){
+       requestAnimationFrame(()=>{if(!this.active||!this.canvas.isConnected)return;
+        try{this.draw(this.lastBuild,this.lastOptions);}catch(error){console.warn('CraftSteps texture refresh:',error);}
+       });
+      }
+     });
     }
    }
   }
@@ -276,7 +288,11 @@
    const w=Math.max(1,Math.floor(width*Math.max(.5,ratio))),h=Math.max(1,Math.floor(height*Math.max(.5,ratio)));
    if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
    gl.viewport(0,0,w,h);
-   const key=opts.sceneKey||build.id+'|'+blockList.length+'|'+(opts.highlight?.length||0)+'|'+(opts.manager?.info?.().models||0)+'|'+(opts.manager?.info?.().source||'');
+   const assetInfo=opts.manager?.info?.()||{};
+   // Even an explicitly supplied sceneKey must be invalidated when local files
+   // load, models resolve, images decode or resource packs are switched.
+   const sceneBase=opts.sceneKey||build.id+'|'+blockList.length+'|'+(opts.highlight?.length||0);
+   const key=sceneBase+'|assets:'+assetInfo.revision+'|models:'+assetInfo.models+'|images:'+assetInfo.images+'|source:'+assetInfo.source;
    this.setScene(key,blockList,opts.highlight||[],opts);
    const projectionData=cameraMatrices(this.bounds,opts,w,h);
    gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.depthMask(true);
