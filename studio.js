@@ -1,7 +1,7 @@
 /* CraftSteps Studio v0.2: browser-local file validation, preview, and private drafts. */
 (function(){
 'use strict';
-const importer=window.CraftStepsSchem,core=window.CraftStepsCore,store=window.CraftStepsDrafts,visuals=window.CraftStepsVisuals,gpu=window.CraftStepsGPU;
+const importer=window.CraftStepsSchem,core=window.CraftStepsCore,store=window.CraftStepsDrafts,visuals=window.CraftStepsVisuals,gpu=window.CraftStepsGPU,projects=window.CraftStepsProjects;
 const status=document.querySelector('#studio-status'),preview=document.querySelector('#preview');
 const gpuReady=!!gpu?.supported?.();
 let parsed=null,loading=false,viewYaw=Math.PI/4,viewPitch=.58;
@@ -26,7 +26,7 @@ async function renderDrafts(){
  try{
    const items=await store.all();counter.textContent=String(items.length);
    if(!items.length){list.innerHTML='<p class="studio-muted">Noch keine lokalen Entwürfe gespeichert.</p>';return;}
-   list.innerHTML=items.slice().reverse().map(b=>`<div class="studio-draft-row"><div><strong>${esc(b.name)}</strong><p>${b.blocks.length} Blockpositionen · ${b.steps.length} Rohschritte · Privat</p></div><div class="studio-draft-buttons"><a class="studio-btn secondary" href="index.html#${encodeURIComponent(b.id)}">Ansehen</a><button class="studio-btn secondary" data-delete="${esc(b.id)}">Löschen</button></div></div>`).join('');
+   list.innerHTML=items.slice().reverse().map(b=>`<div class="studio-draft-row"><div><strong>${esc(b.name)}</strong><p>${b.blocks.length} Blockpositionen · ${b.steps.length} Rohschritte · Privat</p></div><div class="studio-draft-buttons"><a class="studio-btn secondary" href="index.html#${encodeURIComponent(b.id)}">Ansehen</a><button class="studio-btn secondary" data-project-export="${esc(b.id)}">Projekt exportieren</button><button class="studio-btn secondary" data-csv-export="${esc(b.id)}">Materialien CSV</button><button class="studio-btn secondary" data-delete="${esc(b.id)}">Löschen</button></div></div>`).join('');
  }catch(error){list.innerHTML=`<p class="studio-muted">Entwürfe konnten nicht geladen werden: ${esc(error.message)}</p>`;}
 }
 function drawPreviews(){
@@ -121,6 +121,34 @@ async function onSave(){if(!parsed||loading)return;const fields=getForm();if(!fi
  finally{loading=false;}
 }
 document.querySelector('#schem-file').addEventListener('change',e=>{void handleImport(e.target.files?.[0]);});
+document.querySelector('#project-file')?.addEventListener('change',async event=>{
+ const file=event.target.files?.[0];if(!file)return;
+ report('Überprüfe CraftSteps-Projektdatei lokal …');
+ try{
+  const draft=await projects.parseProjectFile(file);
+  await store.save(draft);
+  report('Projekt sicher importiert: '+draft.name+' · '+draft.blocks.length+' Blöcke. Bestehende Entwürfe wurden nicht überschrieben.','good');
+  await renderDrafts();
+ }catch(e){report('Projektdatei konnte nicht importiert werden: '+e.message,'error');}
+ event.target.value='';
+});
+function download(name,text,contentType){
+ const blob=new Blob([text],{type:contentType}),url=URL.createObjectURL(blob);
+ const a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();
+ setTimeout(()=>URL.revokeObjectURL(url),5000);
+}
+document.addEventListener('click',event=>{
+ const id=event.target.closest('[data-project-export]')?.dataset.projectExport;
+ const csv=event.target.closest('[data-csv-export]')?.dataset.csvExport;
+ if(!id&&!csv)return;
+ void store.all().then(builds=>{
+  const build=builds.find(b=>b.id===(id||csv));if(!build)throw Error('Gespeicherter Entwurf fehlt.');
+  const slug=build.name.normalize('NFKD').replace(/[^a-zA-Z0-9_-]+/g,'-').slice(0,55)||'bauwerk';
+  if(id)download(slug+'.craftsteps.json',projects.exportProject(build),'application/json;charset=utf-8');
+  else download(slug+'-materialien.csv',projects.materialCSV(build),'text/csv;charset=utf-8');
+  report('Export erfolgreich erstellt.','good');
+ }).catch(e=>report('Export fehlgeschlagen: '+e.message,'error'));
+});
 document.addEventListener('submit',e=>{if(e.target.id==='draft-form'){e.preventDefault();void onSave();}});
 document.addEventListener('click',e=>{const button=e.target.closest('[data-delete]');if(!button)return;const id=button.dataset.delete;if(!confirm('Diesen lokalen Entwurf wirklich löschen?'))return;void store.remove(id).then(()=>{report('Entwurf gelöscht.','good');return renderDrafts();}).catch(err=>report('Löschen fehlgeschlagen: '+err.message,'error'));});
 window.addEventListener('resize',()=>requestAnimationFrame(drawPreviews));
