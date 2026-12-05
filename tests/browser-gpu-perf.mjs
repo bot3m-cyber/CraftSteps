@@ -9,7 +9,7 @@ const browser=await chromium.launch({headless:true,args:[
 ]});
 const page=await browser.newPage({viewport:{width:980,height:600},deviceScaleFactor:1});
 page.setDefaultTimeout(180000);
-const report={method:'Synchronous WebGL2 draw plus gl.finish(), warm-up then repeated camera frames; not native Android FPS',
+const report={method:'WebGL2 first-render main-thread time plus gl.finish; subsequent measurements are CPU submission timings ONLY, not actual GPU frame times or device FPS',
  environment:'GitHub Actions Ubuntu Chromium headless SwiftShader software WebGL2 (not phone GPU)',
  runAt:new Date().toISOString(),results:[]};
 try{
@@ -47,7 +47,7 @@ try{
     const medianMs=sorted[Math.floor(sorted.length/2)];
     return {blocks:size,generatedMs:+createMs.toFixed(2),firstRenderMs:+initialMs.toFixed(2),
      sampleFrameMs:frameMs.map(x=>+x.toFixed(2)),medianFrameMs:+medianMs.toFixed(2),
-     sampleThroughputFps:+(1000/medianMs).toFixed(1),drawCalls:metrics.drawCalls,
+     cpuSampleOnly:true,drawCalls:metrics.drawCalls,
      shownBlocks:metrics.blocks,culledFaces:metrics.culledFaces,chunks:metrics.chunks,
      gpuBuffersBytes:metrics.gpuBuffersBytes,atlasBytes:metrics.atlasBytes,
      textureCount:metrics.loadedTextures};
