@@ -17,3 +17,36 @@ jobs:
           node-version: '22'
       - name: Unit tests
         run: npm test
+
+  browser:
+    name: GPU browser regression and screenshots
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install browser testing tools
+        run: |
+          npm install --no-save --package-lock=false playwright
+          npx playwright install --with-deps chromium
+      - name: Test true WebGL2 scene in Chromium and capture screenshots
+        run: |
+          python3 -m http.server 8765 >/tmp/craftsteps-browser.log 2>&1 &
+          SERVER_PID=$!
+          trap 'kill "$SERVER_PID" >/dev/null 2>&1 || true' EXIT
+          for i in $(seq 1 25); do
+            if curl -fsS http://127.0.0.1:8765/cinematic.html >/dev/null; then break; fi
+            sleep 1
+          done
+          node tests/browser-gpu-smoke.mjs
+      - name: Save actual browser screenshots and metrics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: CraftSteps-v0.12-browser-validation
+          path: browser-artifacts/
+          if-no-files-found: warn
+          retention-days: 30
