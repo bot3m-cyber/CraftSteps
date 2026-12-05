@@ -76,7 +76,7 @@
   if(!Number.isInteger(limit)||limit<1||limit>256)throw Error('Die Schrittgröße muss zwischen 1 und 256 liegen.');
   if(!blocks.length)return {steps:[],warnings:[],mode};
   const cells=new Map(),groups=new Map(),warnings=[];
-  const low=Math.min(...blocks.map(b=>b.y)),high=Math.max(...blocks.map(b=>b.y));
+  let low=Infinity,high=-Infinity;for(const b of blocks){low=Math.min(low,b.y);high=Math.max(high,b.y);}
   for(const [index,b] of blocks.entries()){
    if(!Number.isSafeInteger(b.x)||!Number.isSafeInteger(b.y)||!Number.isSafeInteger(b.z))throw Error('Ungültige Koordinate in der Bauanleitung.');
    const cell=k(b);if(cells.has(cell))throw Error('Mehrere Blöcke auf derselben Position: '+cell);
