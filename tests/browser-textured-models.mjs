@@ -6,9 +6,9 @@ import fs from 'node:fs/promises';
 import {deflateRawSync,deflateSync} from 'node:zlib';
 import {chromium} from 'playwright';
 function crc32(data){let crc=-1;for(const byte of data){crc^=byte;for(let i=0;i<8;i++)crc=(crc>>>1)^((crc&1)?0xedb88320:0);}return (crc^(-1))>>>0;}
-function png(r,g,b,a=255){
- const width=16,height=16;const raw=Buffer.alloc(height*(1+width*4));
- for(let y=0;y<height;y++)for(let x=0;x<width;x++){const i=y*(1+width*4)+1+x*4;raw[i]=r;raw[i+1]=g;raw[i+2]=b;raw[i+3]=a;}
+function png(r,g,b,a=255,frames=1){
+ const width=16,height=16*frames;const raw=Buffer.alloc(height*(1+width*4));
+ for(let y=0;y<height;y++)for(let x=0;x<width;x++){const i=y*(1+width*4)+1+x*4;raw[i]=y>=16?39:r;raw[i+1]=y>=16?180:g;raw[i+2]=y>=16?210:b;raw[i+3]=a;}
  function chunk(name,data){const header=Buffer.alloc(8);header.writeUInt32BE(data.length,0);header.write(name,4,'ascii');const crc=Buffer.alloc(4);crc.writeUInt32BE(crc32(Buffer.concat([Buffer.from(name),data])));return Buffer.concat([header,data,crc]);}
  const ihdr=Buffer.alloc(13);ihdr.writeUInt32BE(width,0);ihdr.writeUInt32BE(height,4);ihdr[8]=8;ihdr[9]=6;
  return Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),chunk('IHDR',ihdr),chunk('IDAT',deflateSync(raw)),chunk('IEND',Buffer.alloc(0))]);
@@ -46,6 +46,10 @@ const synthetic=jar({
  [base+'blockstates/glass.json']:{variants:{'':{model:'minecraft:block/glass'}}},
  [base+'models/block/glass.json']:{parent:'minecraft:block/cube_all',textures:{all:'minecraft:block/glass'}},
  [base+'textures/block/glass.png']:png(81,172,228,124),
+ [base+'blockstates/animated_test.json']:{variants:{'':{model:'minecraft:block/animated_test'}}},
+ [base+'models/block/animated_test.json']:{parent:'minecraft:block/cube_all',textures:{all:'minecraft:block/animated_test'}},
+ [base+'textures/block/animated_test.png']:png(245,40,40,255,2),
+ [base+'textures/block/animated_test.png.mcmeta']:{animation:{frametime:1,frames:[0,1]}},
  'version.json':{id:'1.21.1'}
 });
 const browser=await chromium.launch({headless:true,args:['--enable-webgl','--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader','--disable-gpu-sandbox']});
@@ -62,7 +66,8 @@ try{
   const blocks=[
    {x:0,y:0,z:0,type:'stone',blockId:'minecraft:stone',properties:{}},
    {x:2,y:0,z:0,type:'oak_stairs',blockId:'minecraft:oak_stairs',properties:{facing:'north',half:'bottom'}},
-   {x:4,y:0,z:0,type:'glass',blockId:'minecraft:glass',properties:{}}
+   {x:4,y:0,z:0,type:'glass',blockId:'minecraft:glass',properties:{}},
+   {x:6,y:0,z:0,type:'animated_test',blockId:'minecraft:animated_test',properties:{}}
   ];
   await manager.ensure(blocks);
   const pre=blocks.map(b=>manager.get(b));
@@ -70,7 +75,7 @@ try{
   canvas.style.cssText='width:740px;height:420px;display:block;margin:10px auto';
   document.body.appendChild(canvas);
   const gl=canvas.getContext('webgl2');
-  const build={id:'owned-pixel-test',blocks,width:5,height:1,depth:1};
+  const build={id:'owned-pixel-test',blocks,width:7,height:1,depth:1};
   const stats=gpu.draw(canvas,build,{manager,blocks,profile:'Balanced',yaw:Math.PI/4,pitch:.6,zoom:1,sceneKey:'owned-textures-1'});
   gl.finish();
   const pixels=new Uint8Array(canvas.width*canvas.height*4);gl.readPixels(0,0,canvas.width,canvas.height,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
@@ -87,11 +92,12 @@ try{
  await fs.writeFile('browser-artifacts/owned-textures-test.json',JSON.stringify(result,null,2));
  await page.locator('#test-owned-texture-proof').screenshot({path:'browser-artifacts/owned-test-textures-stone-stairs-glass.png'});
  assert.equal(result.ready,true);
- assert.deepEqual(result.models,[1,2,1],'all original JSON models, including parent inheritance, must be loaded');
- assert.ok(result.stats.loadedTextures>=3,'3 decoded PNG textures must reach GPU atlas');
+ assert.deepEqual(result.models,[1,2,1,1],'all original JSON models, including parent inheritance, must be loaded');
+ assert.ok(result.stats.loadedTextures>=4,'3 decoded PNG textures must reach GPU atlas');
  assert.equal(result.stats.missingModels,0,'no fallback geometry should be drawn with locally available assets');
  assert.ok(result.orange>200&&result.yellow>150,'test-owned PNG colors must actually appear in the rendered WebGL2 pixels');
- assert.equal(result.stats.blocks,3);
+ assert.equal(result.stats.blocks,4);
+ assert.equal(result.stats.animatedTextures,1,'animated PNG strip is rendered as live GPU texture, not squeezed');
  assert.deepEqual(errors,[]);
  console.log('GPU ORIGINAL-ASSET PIPELINE (licensed synthetic textures):',JSON.stringify(result));
 }finally{await browser.close();}
