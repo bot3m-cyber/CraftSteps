@@ -7,6 +7,8 @@ on:
       - 'core.js'
       - 'vanilla-assets.js'
       - 'block-visuals.js'
+      - 'gpu-geometry.js'
+      - 'gpu-engine.js'
       - '.github/workflows/android-apk.yml'
   push:
     branches: [main]
@@ -65,7 +67,7 @@ jobs:
           cp index.html studio.html image-studio.html image-guide.html cinematic.html \
              styles.css studio.css image-guides.css cinematic.css \
              app.js core.js schem.js draft-store.js studio.js \
-             block-visuals.js vanilla-assets.js assets-ui.js \
+             block-visuals.js gpu-geometry.js gpu-engine.js vanilla-assets.js assets-ui.js \
              image-guides.js image-studio.js image-guide.js cinematic.js \
              favicon.svg manifest.json sw.js \
              android/app/src/main/assets/
@@ -79,14 +81,14 @@ jobs:
           unzip -t "$APK" >/dev/null
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
           mkdir -p dist
-          cp "$APK" dist/CraftSteps-v0.11.0.apk
-          sha256sum dist/CraftSteps-v0.11.0.apk > dist/SHA256SUMS.txt
+          cp "$APK" dist/CraftSteps-v0.12.0.apk
+          sha256sum dist/CraftSteps-v0.12.0.apk > dist/SHA256SUMS.txt
       - name: Save APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: CraftSteps-v0.11.0-Android-APK
+          name: CraftSteps-v0.12.0-Android-APK
           path: |
-            dist/CraftSteps-v0.11.0.apk
+            dist/CraftSteps-v0.12.0.apk
             dist/SHA256SUMS.txt
           if-no-files-found: error
           retention-days: 90
@@ -95,11 +97,11 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          TAG="craftsteps-android-v0.11.0"
+          TAG="craftsteps-android-v0.12.0"
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" dist/CraftSteps-v0.11.0.apk dist/SHA256SUMS.txt --clobber
+            gh release upload "$TAG" dist/CraftSteps-v0.12.0.apk dist/SHA256SUMS.txt --clobber
           else
-            gh release create "$TAG" dist/CraftSteps-v0.11.0.apk dist/SHA256SUMS.txt \
-              --title "CraftSteps Android v0.11.0 (APK)" \
+            gh release create "$TAG" dist/CraftSteps-v0.12.0.apk dist/SHA256SUMS.txt \
+              --title "CraftSteps Android v0.12.0 (APK)" \
               --notes "Installierbare Android-Testversion mit dunklem Schritt-für-Schritt-Bauguide, lokaler 3D-Ansicht und Offline-Bauplänen. Originale Minecraft-Texturen werden aus der eigenen Java-Datei geladen. Diese APK wird mit einem CI-Debug-Zertifikat signiert und ist keine Play-Store-Release-Version."
           fi
