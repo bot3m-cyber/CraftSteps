@@ -266,7 +266,26 @@ class AssetManager {
   }
   if(epoch===this.revision)this.imageCache.set(path,bitmap);return bitmap;
  }
- async build(block){const type=stateId(block),props=properties(block);const spec=await this.json(sanitizeName(type,'blockstates')+'.json');if(!spec){this.missingTypes.add(type);return null;}const seed=[type,block?.x||0,block?.y||0,block?.z||0].join('|'),selectors=chooseVariants(spec,props,seed);const output=[];
+ async fluidModel(type,block){
+   // Vanilla fluids are rendered by Minecraft's special fluid renderer, not standard JSON blockstates.
+   // Use the *real locally provided* water/lava PNG in a labeled approximate preview instead of a gray cube.
+   const source=sanitizeName('minecraft:block/'+type+'_still','textures')+'.png';
+   const image=await this.image(source);if(!image)return null;
+   const level=Math.max(0,Math.min(15,Number(block?.properties?.level)||0));
+   const top=level===0?15:Math.max(3,15-level);
+   const from=[0,0,0],to=[16,top,16];
+   const faces=Object.fromEntries(['up','down','north','south','east','west'].map(side=>[side,{
+    image,uv:defaultUV(side,from,to),rotation:0,tintindex:type==='water'?0:-1,cullface:null
+   }]));
+   this.reportError('minecraft:'+type+': Die Flüssigkeit wird mit echter '+type+'_still-Textur dargestellt, aber ohne vollständige Minecraft-Flüssigkeitsgeometrie.');
+   return [{elements:[{from,to,faces,rotation:null,shade:true}],rotation:{x:0,y:0},specialRenderer:'approximate-fluid',uvlock:false}];
+  }
+ async build(block){const type=stateId(block),props=properties(block);const spec=await this.json(sanitizeName(type,'blockstates')+'.json');if(!spec){
+   if(type==='water'||type==='lava'){
+    const fluid=await this.fluidModel(type,block);if(fluid)return fluid;
+   }
+   this.missingTypes.add(type);return null;
+  }const seed=[type,block?.x||0,block?.y||0,block?.z||0].join('|'),selectors=chooseVariants(spec,props,seed);const output=[];
   for(const selected of selectors){const m=await this.model(selected.model);if(!m)continue;const elements=[];
    for(const e of m.elements.slice(0,64)){
      if(!Array.isArray(e.from)||!Array.isArray(e.to)||e.from.length!==3||e.to.length!==3)continue;
