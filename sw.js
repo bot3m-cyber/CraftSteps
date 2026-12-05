@@ -4,7 +4,7 @@
 const CACHE = 'craftsteps-v0.11.0';
 const SHELL = [
   './', 'index.html', 'styles.css', 'app.js', 'core.js', 'schem.js', 'draft-store.js',
-  'block-visuals.js', 'vanilla-assets.js', 'assets-ui.js', 'favicon.svg', 'manifest.json',
+  'block-visuals.js', 'gpu-geometry.js', 'gpu-engine.js', 'vanilla-assets.js', 'assets-ui.js', 'favicon.svg', 'manifest.json',
   'studio.html', 'studio.css', 'studio.js',
   'image-studio.html', 'image-studio.js', 'image-guide.html', 'image-guide.js',
   'image-guides.css', 'image-guides.js',
