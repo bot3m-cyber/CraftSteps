@@ -31,14 +31,15 @@
  'v_uv=a_uv;v_tile=a_tile;v_shade=a_shade;v_alpha=reveal;}\n';
  const pixelTexture = '#version 300 es\nprecision highp float;\n' +
  'in vec2 v_uv;flat in float v_tile;in float v_shade;in float v_alpha;\n' +
- 'uniform sampler2D u_atlas;uniform vec2 u_grid;\n' +
+ 'uniform sampler2D u_atlas;uniform vec2 u_grid;uniform vec3 u_sunColor;uniform float u_ambient;\n' +
  'out vec4 outColor;\n' +
  'void main(){if(v_alpha<0.025)discard;\n' +
  'float tx=mod(v_tile,u_grid.x),ty=floor(v_tile/u_grid.x);\n' +
  'vec2 v=clamp(v_uv,vec2(0.0003),vec2(0.9997));\n' +
  'vec2 sampleUV=vec2((tx+v.x)/u_grid.x,(u_grid.y-ty-v.y)/u_grid.y);\n' +
  'vec4 t=texture(u_atlas,sampleUV);if(t.a<0.07)discard;\n' +
- 'outColor=vec4(t.rgb*v_shade,t.a*v_alpha);}\n';
+ 'vec3 lit=clamp(t.rgb*(u_ambient+(1.0-u_ambient)*v_shade)*u_sunColor,0.0,1.0);\n' +
+ 'outColor=vec4(lit,t.a*v_alpha);}\n';
  const lineVS='#version 300 es\nprecision highp float;\nlayout(location=0) in vec3 a_pos;layout(location=1) in vec3 a_color;\n' +
  'uniform mat4 u_projection;uniform mat4 u_view;out vec3 v_color;\nvoid main(){gl_Position=u_projection*u_view*vec4(a_pos,1.0);v_color=a_color;}\n';
  const lineFS='#version 300 es\nprecision highp float;\nin vec3 v_color;out vec4 fragColor;\nvoid main(){fragColor=vec4(v_color,1.0);}\n';
@@ -121,7 +122,7 @@
   gl.deleteShader(v);gl.deleteShader(f);
   if(!gl.getProgramParameter(p,gl.LINK_STATUS)){const e=gl.getProgramInfoLog(p);gl.deleteProgram(p);throw Error('WebGL2-Programmfehler: '+e);}
   return {handle:p,projection:gl.getUniformLocation(p,'u_projection'),view:gl.getUniformLocation(p,'u_view'),reveal:gl.getUniformLocation(p,'u_reveal'),
-   atlas:gl.getUniformLocation(p,'u_atlas'),grid:gl.getUniformLocation(p,'u_grid')};
+   atlas:gl.getUniformLocation(p,'u_atlas'),grid:gl.getUniformLocation(p,'u_grid'),sun:gl.getUniformLocation(p,'u_sunColor'),ambient:gl.getUniformLocation(p,'u_ambient')};
  }
  function atlasImage(imageList,maxSize){
   if(typeof document==='undefined')throw Error('Texture-Atlas braucht einen Browser.');
@@ -232,6 +233,8 @@
    gl.uniformMatrix4fv(program.projection,false,projection);gl.uniformMatrix4fv(program.view,false,view);
    if(program.reveal!==null)gl.uniform1f(program.reveal,reveal);
    if(program.atlas!==null){gl.uniform1i(program.atlas,0);gl.uniform2f(program.grid,this.atlas.cols,this.atlas.rows);}
+   if(program.sun!==null)gl.uniform3fv(program.sun,this.sunColor||[1,1,1]);
+   if(program.ambient!==null)gl.uniform1f(program.ambient,this.ambient??.42);
   }
   draw(build,opts={}){
    if(!this.active)throw Error('Der WebGL2-Kontext ging verloren. Bitte die Ansicht erneut öffnen.');
@@ -250,6 +253,12 @@
    gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.depthMask(true);
    gl.disable(gl.CULL_FACE);
    gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
+   const daylight={
+    dawn:[1.06,.86,.68],noon:[1.0,1.0,.95],dusk:[1.08,.72,.56],night:[.55,.65,.91]
+   }[opts.daylight]||[1,1,1];
+   const ambient={Performance:.72,Balanced:.44,Vanilla:.40,Cinematic:.32,Ultra:.27,Custom:.42}[opts.profile]??.44;
+   this.ambient=ambient;
+   this.sunColor=daylight;
    gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
    gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,this.texture);
    const reveal=Math.max(0,Math.min(1,Number.isFinite(opts.stepReveal)?opts.stepReveal:1));
@@ -278,7 +287,7 @@
     loadedTextures:this.scene.images.length-1,missingModels:this.scene.missing,drawCalls:calls,
     gpuBuffersBytes:this.scene.bytes,atlasBytes:this.atlas.bytes,chunks:this.scene.chunks.length,
     visibleChunks:visible,fps:fps&&Number.isFinite(fps)?Math.round(fps):null,
-    profile:opts.profile||'Balanced',projection:opts.projection||'perspective'};
+    profile:opts.profile||'Balanced',daylight:opts.daylight||'noon',projection:opts.projection||'perspective'};
    this.metrics=stats;return stats;
   }
   dispose(){
