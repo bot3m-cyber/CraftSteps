@@ -5,10 +5,10 @@
   if(root)root.CraftStepsSchem=api;
 })(typeof globalThis!=='undefined'?globalThis:this,function(){
   'use strict';
-  const MAX_COMPRESSED=5*1024*1024;
-  const MAX_UNCOMPRESSED=14*1024*1024;
-  const MAX_VOLUME=24000;
-  const MAX_BLOCKS=10000;
+  const MAX_COMPRESSED=64*1024*1024;
+  const MAX_UNCOMPRESSED=128*1024*1024;
+  const MAX_VOLUME=1000000;
+  const MAX_BLOCKS=200000;
   const MAX_ENTRIES=250000;
   const MAX_DEPTH=24;
   const decoder=new TextDecoder('utf-8',{fatal:true});
@@ -125,7 +125,7 @@
   }
   async function parseSchemFile(file){
     if(!file||!/\.schem$/i.test(file.name||''))fail('Bitte eine Datei mit der Endung .schem auswählen.');
-    if(file.size>MAX_COMPRESSED)fail('Datei zu groß (maximal 5 MiB komprimiert).');
+    if(file.size>MAX_COMPRESSED)fail('Datei zu groß (maximal 64 MiB komprimiert).');
     const bytes=new Uint8Array(await file.arrayBuffer());
     if(bytes.length<2||bytes[0]!==0x1f||bytes[1]!==0x8b)fail('Eine .schem-Datei muss gzip-komprimiert sein.');
     if(typeof DecompressionStream!=='function')fail('Dein Browser unterstützt gzip-Import nicht. Bitte einen aktuellen Browser verwenden.');
@@ -133,7 +133,7 @@
     try{
       reader=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip')).getReader();
       const parts=[];let size=0;
-      while(true){const chunk=await reader.read();if(chunk.done)break;size+=chunk.value.length;if(size>MAX_UNCOMPRESSED){await reader.cancel();fail('Die entpackte Datei überschreitet 14 MiB.');}parts.push(chunk.value);}
+      while(true){const chunk=await reader.read();if(chunk.done)break;size+=chunk.value.length;if(size>MAX_UNCOMPRESSED){await reader.cancel();fail('Die entpackte Datei überschreitet 128 MiB.');}parts.push(chunk.value);}
       output=new Uint8Array(size);let pos=0;for(const part of parts){output.set(part,pos);pos+=part.length;}
     }catch(e){if(e.message?.includes('überschreitet'))throw e;fail('Die gzip-Datei ist beschädigt oder unlesbar.');}
     return parseSchemBytes(output);
@@ -183,7 +183,7 @@
       max=[Math.max(...all.map(b=>b.x)),Math.max(...all.map(b=>b.y)),Math.max(...all.map(b=>b.z))];
     all.forEach(b=>{b.x-=min[0];b.y-=min[1];b.z-=min[2];});
     const dims=[max[0]-min[0]+1,max[1]-min[1]+1,max[2]-min[2]+1];
-    if(dims.some(d=>d>512)||dims.reduce((a,b)=>a*b,1)>MAX_VOLUME)fail('Zusammengesetzte Litematica-Regionen sind zu weit auseinander.');
+    if(dims.some(d=>d>2048)||dims.reduce((a,b)=>a*b,1)>MAX_VOLUME)fail('Zusammengesetzte Litematica-Regionen sind zu weit auseinander.');
     if(!Number.isInteger(tree.MinecraftDataVersion||tree.Metadata?.MinecraftDataVersion))warnings.push('Minecraft DataVersion fehlt; Blockstates müssen geprüft werden.');
     warnings.push('Auto-Schritte sind Rohschritte, nicht automatisch auf Platzierbarkeit geprüft.');
     warnings.push('Eigene/Mod-Blockstates können als kariertes Platzhaltermodell erscheinen.');
@@ -251,8 +251,8 @@
       }
     }
   }
-  function draftFromParsed(parsed,name,{maxPerStep=9}={}){
-    if(!Number.isInteger(maxPerStep)||maxPerStep<1||maxPerStep>32)fail('Schrittgröße muss zwischen 1 und 32 liegen.');
+  function draftFromParsed(parsed,name,{maxPerStep=9,mode='legacy'}={}){
+    if(!Number.isInteger(maxPerStep)||maxPerStep<1||maxPerStep>256)fail('Schrittgröße muss zwischen 1 und 256 liegen.');
     const core=(typeof globalThis!=='undefined'&&globalThis.CraftStepsCore)||(typeof require==='function'?require('./core.js'):null);
     if(!core)fail('CraftSteps-Core fehlt.');
     const safeName=String(name||'').trim().slice(0,70);if(!safeName)fail('Bitte Bauwerksnamen angeben.');
@@ -264,7 +264,10 @@
       return {x:b.x,y:b.y,z:b.z,type:b.type,blockState:b.blockState,properties:b.properties,blockId:b.blockId,phase:Math.max(0,b.y-(doorPart?1:0)),part:doorPart||bedPart,atomicId:groupId};
     });
     const id='local-'+(globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+'-'+Math.random().toString(36).slice(2));
-    const draft={id,name:safeName,description:'Lokaler Import-Entwurf – Materialregeln und Bauschritte müssen noch geprüft werden.',category:'Häuser',difficulty:'Mittel',width:parsed.width,depth:parsed.length,height:parsed.height,blocks,steps:core.generateSteps(blocks,maxPerStep),tags:['importiert'],editions:['Java'],version:'DataVersion '+parsed.dataVersion,updated:new Date().toISOString().slice(0,10),author:'Lokaler Entwurf',verified:'NICHT geprüft',draft:true,importFormat:`${parsed.format} v${parsed.version}`,warnings:[...parsed.warnings],maxPerStep};
+    const smart=mode!=='legacy'?(typeof globalThis!=='undefined'&&globalThis.CraftStepsSmartBuild)||(typeof require==='function'?require('./smart-build.js'):null):null;
+    if(mode!=='legacy'&&!smart)fail('Smart-Build-Engine wurde nicht geladen.');
+    const ordered=smart?smart.generate(blocks,{mode,maxPerStep}):{steps:core.generateSteps(blocks,maxPerStep),warnings:[]};
+    const draft={id,name:safeName,description:'Lokaler Import-Entwurf – Materialregeln und Bauschritte müssen noch geprüft werden.',category:'Häuser',difficulty:'Mittel',width:parsed.width,depth:parsed.length,height:parsed.height,blocks,steps:ordered.steps,tags:['importiert'],editions:['Java'],version:'DataVersion '+parsed.dataVersion,updated:new Date().toISOString().slice(0,10),author:'Lokaler Entwurf',verified:'NICHT geprüft',draft:true,importFormat:`${parsed.format} v${parsed.version}`,warnings:[...parsed.warnings,...ordered.warnings],maxPerStep,guideMode:mode};
     registerMaterials(draft,core.MATERIALS);
     core.validateBuild(draft);
     return draft;

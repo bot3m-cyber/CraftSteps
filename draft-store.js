@@ -28,7 +28,7 @@
  }
  async function all(){return tx('readonly',s=>s.getAll());}
  async function save(build){
-   if(!build||typeof build.id!=='string'||!/^local-[a-z0-9-]{8,}$/i.test(build.id)||!build.draft||!Array.isArray(build.blocks)||build.blocks.length>10000)throw Error('Ungültiger Entwurf.');
+   if(!build||typeof build.id!=='string'||!/^local-[a-z0-9-]{8,}$/i.test(build.id)||!build.draft||!Array.isArray(build.blocks)||build.blocks.length>200000)throw Error('Ungültiger Entwurf.');
    return tx('readwrite',s=>s.put(build));
  }
  async function remove(id){if(typeof id!=='string'||!id.startsWith('local-'))throw Error('Ungültige Entwurfs-ID.');return tx('readwrite',s=>s.delete(id));}

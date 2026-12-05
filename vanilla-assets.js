@@ -5,9 +5,9 @@
 'use strict';
 const MAX_ARCHIVE=140*1024*1024, MAX_ENTRIES=35000, MAX_ENTRY=6*1024*1024, MAX_JSON=512*1024;
 const BASE='assets/minecraft/';
-const pathOK=p=>(/^assets\/minecraft\/(blockstates|models|textures)\/[a-z0-9_./-]+\.(json|png)$/.test(p)&&!p.includes('..'))||p==='version.json'||p==='pack.mcmeta';
+const pathOK=p=>(/^assets\/[a-z0-9_.-]+\/(blockstates|models|textures)\/[a-z0-9_./-]+\.(json|png|png\.mcmeta)$/.test(p)&&!p.includes('..')&&!p.includes('//'))||p==='version.json'||p==='pack.mcmeta';
 const LEGACY_DEMO_IDS=Object.freeze({leaves:'oak_leaves',hay:'hay_block',moss:'moss_block',stone_slab:'stone_brick_slab'});
-function stateId(b){const id=String(b?.blockId||b?.type||'minecraft:unknown').replace(/^minecraft:/,'').split('[')[0].replace(/[^a-z0-9_]/g,'');return LEGACY_DEMO_IDS[id]||id;}
+function stateId(b){const id=String(b?.blockId||b?.type||'minecraft:unknown').replace(/^minecraft:/,'').split('[')[0].replace(/[^a-z0-9_:]/g,'');return LEGACY_DEMO_IDS[id]||id;}
 function properties(b){
  const p=b?.properties&&typeof b.properties==='object'?{...b.properties}:{};
  const m=/\[([^\]]+)\]/.exec(b?.blockState||'');
@@ -18,7 +18,10 @@ function properties(b){
  if(/_door$/.test(type)&&!/_trapdoor$/.test(type)){
    p.facing??='north';p.half??=b?.part==='upper'?'upper':'lower';
    p.hinge??='left';p.open??='false';p.powered??='false';
- } else if(/_slab$/.test(type)){p.type??='bottom';p.waterlogged??='false';}
+ } else if(/_trapdoor$/.test(type)){p.facing??='north';p.half??='bottom';p.open??='false';p.powered??='false';p.waterlogged??='false';}
+ else if(/_stairs$/.test(type)){p.facing??='north';p.half??='bottom';p.shape??='straight';p.waterlogged??='false';}
+ else if(/_slab$/.test(type)){p.type??='bottom';p.waterlogged??='false';}
+ else if(/_fence$|_pane$/.test(type)||type==='iron_bars'){p.waterlogged??='false';}
  else if(/_log$|_stem$|_hyphae$/.test(type)){p.axis??='y';}
  else if(type==='lantern'||type==='soul_lantern'){p.hanging??='false';p.waterlogged??='false';}
  return p;
@@ -53,7 +56,14 @@ function detectVersion(fileName,metadata){
 function classifyArchive(file){
  return /\.jar$/i.test(String(file?.name||''))?'java-client':'complete-assets-zip';
 }
-function sanitizeName(value,kind){const clean=String(value||'').replace(/^minecraft:/,'');if(!/^[a-z0-9_./-]+$/.test(clean)||clean.includes('..')||clean.startsWith('/'))throw Error('Ungültiger Asset-Pfad');return BASE+kind+'/'+clean;}
+function sanitizeName(value,kind){
+ const raw=String(value||''),split=raw.includes(':')?raw.split(':'):['minecraft',raw];
+ const [namespace,clean]=split;
+ if(split.length!==2||!/^[a-z0-9_.-]+$/.test(namespace)||!/^[a-z0-9_./-]+$/.test(clean)||clean.includes('..')||clean.includes('//')||clean.startsWith('/'))
+  throw Error('Ungültiger Asset-Pfad');
+ if(!['blockstates','models','textures'].includes(kind))throw Error('Ungültiger Ressourcentyp');
+ return 'assets/'+namespace+'/'+kind+'/'+clean;
+}
 async function inflateRaw(data,expected){
   if(typeof DecompressionStream==='undefined')throw Error('Dein Browser unterstützt das ZIP-Entpacken nicht (DecompressionStream).');
   const reader=new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader();
@@ -69,11 +79,11 @@ class ZipArchive {
   this.file=file;this.entries=entries;
   this.inventory={models:0,textures:0};
   for(const path of entries.keys()){
-    if(path.startsWith(BASE+'models/'))this.inventory.models++;
-    else if(path.startsWith(BASE+'textures/'))this.inventory.textures++;
+    if(/\/models\//.test(path))this.inventory.models++;
+    else if(/\/textures\//.test(path)&&path.endsWith('.png'))this.inventory.textures++;
   }
 }
- static async open(file){
+ static async open(file,{partial=false}={}){
   if(!file||typeof file.size!=='number'||file.size<100||file.size>MAX_ARCHIVE)throw Error('Ungültige Datei oder größer als 140 MiB');
   const tailStart=Math.max(0,file.size-(65535+22));const tail=new DataView(await file.slice(tailStart).arrayBuffer());let end=-1;
   for(let i=tail.byteLength-22;i>=0;i--)if(uint32(tail,i)===0x06054b50&&i+22+uint16(tail,i+20)===tail.byteLength){end=i;break;}
@@ -91,7 +101,8 @@ class ZipArchive {
     if(pathOK(path)&&!(flags&1)&&(method===0||method===8)&&compressed<=MAX_ENTRY&&raw<=MAX_ENTRY&&local<file.size){entries.set(path,{local,compressed,raw,method,crc:uint32(data,i+16)});}
     i+=46+nameLen+extraLen+commentLen;
   }
-  if(!entries.size||!entries.has(BASE+'textures/block/stone.png')||!entries.has(BASE+'blockstates/stone.json')||!entries.has(BASE+'models/block/stone.json'))throw Error('Keine vollständigen Vanilla-Java-Assets gefunden. Du benötigst eine Minecraft-Java-Client-JAR mit Blockstates, Modellen und Texturen; reine Texture-Only-ZIPs reichen nicht.');
+  if(!partial&&(!entries.size||!entries.has(BASE+'textures/block/stone.png')||!entries.has(BASE+'blockstates/stone.json')||!entries.has(BASE+'models/block/stone.json')))throw Error('Keine vollständigen Vanilla-Java-Assets gefunden. Du benötigst eine Minecraft-Java-Client-JAR mit Blockstates, Modellen und Texturen; reine Texture-Only-ZIPs reichen nicht.');
+   if(partial&&![...entries.keys()].some(path=>path.startsWith('assets/')&&/\.(png|json)$/.test(path)))throw Error('Kein gültiges Minecraft-Ressourcenpaket: Es fehlen erlaubte Assets.');
   return new ZipArchive(file,entries);
  }
  has(path){return this.entries.has(path);}
@@ -124,7 +135,8 @@ async function fetchDefaultClient(signal){
  return new File([data],'minecraft-1.21.1.jar',{type:'application/java-archive'});
 }
 class AssetManager {
- constructor(){this.zip=null;this.status='none';this.source='';this.errors=[];this.jsonCache=new Map();this.dataCache=new Map();this.imageCache=new Map();this.callbacks=new Set();this.pending=new Set();this.processing=null;this.restoring=null;this.version=null;this.kind=null;this.persisted=false;this.missingTypes=new Set();}
+ contextualize(blocks){return withContext(blocks);}
+  constructor(){this.zip=null;this.status='none';this.source='';this.errors=[];this.jsonCache=new Map();this.dataCache=new Map();this.imageCache=new Map();this.callbacks=new Set();this.pending=new Set();this.processing=null;this.restoring=null;this.version=null;this.kind=null;this.persisted=false;this.missingTypes=new Set();this.packs=[];this.revision=0;}
  subscribe(fn){this.callbacks.add(fn);return ()=>this.callbacks.delete(fn);}
  notify(){for(const fn of this.callbacks){try{fn(this.info());}catch{}}}
  info(){
@@ -132,6 +144,7 @@ class AssetManager {
   return {ready:!!this.zip,source:this.source,kind:this.kind,version:this.version,persisted:this.persisted,
     archiveModels:counts.models,
     archiveTextures:counts.textures,
+    revision:this.revision,packs:this.packs.map(p=>({id:p.id,name:p.name,enabled:p.enabled,kind:p.kind,models:p.archive.inventory.models,textures:p.archive.inventory.textures,bytes:p.file.size,persisted:p.persisted})),
     models:[...this.dataCache.values()].filter(models=>models?.length).length,
     images:[...this.imageCache.values()].filter(i=>i&&i.width).length,
     missing:this.missingTypes.size,missingTypes:[...this.missingTypes].slice(0,12),
@@ -151,8 +164,7 @@ class AssetManager {
    this.kind=classifyArchive(file);
    this.version=detectVersion(file.name,versionMeta);
    this.persisted=!!restored;
-   this.dataCache.clear();this.jsonCache.clear();this.imageCache.clear();
-   this.missingTypes.clear();this.errors=[];
+   this.invalidate();this.errors=[];
    this.status='ready';this.notify();
    if(persist){
      try{await persistFile(file);this.persisted=true;}
@@ -165,25 +177,51 @@ class AssetManager {
  async restore(){
    if(this.restoring)return this.restoring;
    this.restoring=(async()=>{try{
-     const file=await savedFile();if(file)await this.load(file,{persist:false,restored:true});
+     const file=await savedFile();if(file)await this.load(file,{persist:false,restored:true});await this.restorePacks();
    }catch(e){this.reportError('Gespeicherte Minecraft-Datei konnte nicht wiederhergestellt werden: '+e.message);this.notify();}})();
    return this.restoring;
  }
  async clear(){
    this.zip=null;this.source='';this.kind=null;this.version=null;this.persisted=false;this.status='none';
-   this.dataCache.clear();this.jsonCache.clear();this.imageCache.clear();this.missingTypes.clear();this.errors=[];
+   this.invalidate();this.errors=[];
    try{await deleteFile();}finally{this.notify();}
  }
- async json(path){if(this.jsonCache.has(path))return this.jsonCache.get(path);const result=await this.zip.json(path);this.jsonCache.set(path,result);return result;}
+ invalidate(){this.revision++;this.dataCache.clear();this.jsonCache.clear();this.imageCache.clear();this.missingTypes.clear();this.pending.clear();this.notify();}
+ archiveFor(path){for(let i=this.packs.length-1;i>=0;i--){const p=this.packs[i];if(p.enabled&&p.archive.has(path))return p.archive;}return this.zip?.has(path)?this.zip:null;}
+ async json(path){if(this.jsonCache.has(path))return this.jsonCache.get(path);const epoch=this.revision,archive=this.archiveFor(path);const result=archive?await archive.json(path):null;if(epoch===this.revision)this.jsonCache.set(path,result);return result;}
+ async addPack(file,{persist=true,restored=false,id=null,enabled=true}={}){
+  const archive=await ZipArchive.open(file,{partial:true});
+  const kind=/\.jar$/i.test(file.name||'')?'mod-jar':'resource-pack';
+  const uid=id||('pack-'+Math.random().toString(36).slice(2)+'-'+Date.now().toString(36));
+  const entry={id:uid,name:file.name||'Ressourcenpaket',enabled:!!enabled,kind,archive,file,persisted:!!restored};
+  if(this.packs.some(p=>p.id===uid))throw Error('Paket-ID bereits vorhanden.');
+  this.packs.push(entry);
+  this.invalidate();
+  if(persist){try{await withDB('readwrite',s=>s.put(file,'pack:'+uid));entry.persisted=true;}catch(e){this.reportError('Ressourcenpaket nicht dauerhaft gespeichert: '+e.message);}}
+  await this.savePackOrder();return this.info();
+ }
+ async savePackOrder(){try{await withDB('readwrite',s=>s.put(this.packs.filter(p=>p.persisted).map(p=>({id:p.id,name:p.name,enabled:p.enabled,kind:p.kind})), 'packs:index'));}catch(e){this.reportError('Paket-Reihenfolge nicht gespeichert: '+e.message);}}
+ async setPackEnabled(id,enabled){const pack=this.packs.find(p=>p.id===id);if(!pack)throw Error('Paket nicht gefunden.');pack.enabled=!!enabled;this.invalidate();await this.savePackOrder();return this.info();}
+ async movePack(id,direction){const i=this.packs.findIndex(p=>p.id===id);if(i<0)throw Error('Paket nicht gefunden.');const j=i+Math.sign(direction);if(j<0||j>=this.packs.length)return this.info();[this.packs[i],this.packs[j]]=[this.packs[j],this.packs[i]];this.invalidate();await this.savePackOrder();return this.info();}
+ async removePack(id){const i=this.packs.findIndex(p=>p.id===id);if(i<0)return this.info();this.packs.splice(i,1);this.invalidate();try{await withDB('readwrite',s=>s.delete('pack:'+id));}catch(e){this.reportError('Paketdatei konnte lokal nicht gelöscht werden: '+e.message);}await this.savePackOrder();return this.info();}
+ async restorePacks(){
+  let records=[];try{records=await withDB('readonly',s=>s.get('packs:index'))||[];}catch{return;}
+  for(const record of records.slice(0,40)){
+   if(!record?.id||this.packs.some(p=>p.id===record.id))continue;
+   try{const file=await withDB('readonly',s=>s.get('pack:'+record.id));if(file)await this.addPack(file,{persist:false,restored:true,id:record.id,enabled:record.enabled});}
+   catch(e){this.reportError('Ressourcenpaket '+String(record.name||record.id)+' konnte nicht geladen werden: '+e.message);}
+  }
+ }
+
  async model(path,seen=new Set()){
   const filename=sanitizeName(path,'models')+'.json';if(seen.has(filename)||seen.size>16)throw Error('Ungültige Model-Vererbung');seen.add(filename);const json=await this.json(filename);if(!json)return null;
   const base=json.parent?await this.model(json.parent,new Set(seen)):null;
   return {textures:{...(base?.textures||{}),...(json.textures||{})},elements:json.elements??base?.elements??[],ambientocclusion:json.ambientocclusion??base?.ambientocclusion??true};
  }
  async image(path){
-  if(!path||!this.zip?.has(path))return null;
+  if(!path||!this.archiveFor(path))return null;
   if(this.imageCache.has(path))return this.imageCache.get(path);
-  const bytes=await this.zip.bytes(path),blob=new Blob([bytes],{type:'image/png'});
+  const epoch=this.revision,bytes=await this.archiveFor(path).bytes(path),blob=new Blob([bytes],{type:'image/png'});
   let bitmap=null;
   if(typeof createImageBitmap==='function'){
     try{bitmap=await createImageBitmap(blob);}catch(error){
@@ -201,9 +239,53 @@ class AssetManager {
       img.src=url;
     });
   }
-  this.imageCache.set(path,bitmap);return bitmap;
+  // Vanilla animated spritesheets stack their square frames vertically.
+  // Never stretch the entire sheet to one block face or exhaust the GPU atlas.
+  if(bitmap.height>bitmap.width && bitmap.height%bitmap.width===0){
+   const side=bitmap.width,frames=Math.min(256,bitmap.height/side);
+   if(typeof document!=='undefined'){
+    const square=document.createElement('canvas');square.width=side;square.height=side;
+    const context=square.getContext('2d');if(!context)throw Error('Animierte Textur konnte nicht gelesen werden.');
+    context.imageSmoothingEnabled=false;
+    context.drawImage(bitmap,0,0,side,side,0,0,side,side);
+    square.craftstepsAnimation={sheet:bitmap,frames,frameMs:100,indices:Array.from({length:frames},(_,i)=>i)};
+    try{
+     const mcmeta=await this.json(path+'.mcmeta');
+     if(mcmeta?.animation){
+      const a=mcmeta.animation;
+      square.craftstepsAnimation.frameMs=Math.max(50,Math.min(5000,50*(Number(a.frametime)||2)));
+      if(Array.isArray(a.frames)&&a.frames.length<1000){
+       square.craftstepsAnimation.indices=a.frames.map(frame=>Number(typeof frame==='number'?frame:frame?.index)).filter(n=>Number.isInteger(n)&&n>=0&&n<frames);
+      }
+     }
+    }catch(error){this.reportError('Ungültige Animation-Metadaten '+path+': '+error.message);}
+    bitmap=square;
+   }else if(typeof createImageBitmap==='function'){
+    bitmap=await createImageBitmap(bitmap,0,0,side,side);
+   }
+  }
+  if(epoch===this.revision)this.imageCache.set(path,bitmap);return bitmap;
  }
- async build(block){const type=stateId(block),props=properties(block);const spec=await this.json(BASE+'blockstates/'+type+'.json');if(!spec){this.missingTypes.add(type);return null;}const seed=[type,block?.x||0,block?.y||0,block?.z||0].join('|'),selectors=chooseVariants(spec,props,seed);const output=[];
+ async fluidModel(type,block){
+   // Vanilla fluids are rendered by Minecraft's special fluid renderer, not standard JSON blockstates.
+   // Use the *real locally provided* water/lava PNG in a labeled approximate preview instead of a gray cube.
+   const source=sanitizeName('minecraft:block/'+type+'_still','textures')+'.png';
+   const image=await this.image(source);if(!image)return null;
+   const level=Math.max(0,Math.min(15,Number(block?.properties?.level)||0));
+   const top=level===0?15:Math.max(3,15-level);
+   const from=[0,0,0],to=[16,top,16];
+   const faces=Object.fromEntries(['up','down','north','south','east','west'].map(side=>[side,{
+    image,uv:defaultUV(side,from,to),rotation:0,tintindex:type==='water'?0:-1,cullface:null
+   }]));
+   this.reportError('minecraft:'+type+': Die Flüssigkeit wird mit echter '+type+'_still-Textur dargestellt, aber ohne vollständige Minecraft-Flüssigkeitsgeometrie.');
+   return [{elements:[{from,to,faces,rotation:null,shade:true}],rotation:{x:0,y:0},specialRenderer:'approximate-fluid',uvlock:false}];
+  }
+ async build(block){const type=stateId(block),props=properties(block);const spec=await this.json(sanitizeName(type,'blockstates')+'.json');if(!spec){
+   if(type==='water'||type==='lava'){
+    const fluid=await this.fluidModel(type,block);if(fluid)return fluid;
+   }
+   this.missingTypes.add(type);return null;
+  }const seed=[type,block?.x||0,block?.y||0,block?.z||0].join('|'),selectors=chooseVariants(spec,props,seed);const output=[];
   for(const selected of selectors){const m=await this.model(selected.model);if(!m)continue;const elements=[];
    for(const e of m.elements.slice(0,64)){
      if(!Array.isArray(e.from)||!Array.isArray(e.to)||e.from.length!==3||e.to.length!==3)continue;
@@ -219,9 +301,9 @@ class AssetManager {
  }
  key(block){const p=properties(block),type=stateId(block),variant=hashSeed([type,block?.x||0,block?.y||0,block?.z||0].join('|'))%16;return type+'['+Object.entries(p).sort(([a],[b])=>a.localeCompare(b)).map(([a,b])=>a+'='+b).join(',')+']@'+variant;}
  get(block){return this.dataCache.get(this.key(block))||null;}
- async ensure(blocks){if(!this.zip||!Array.isArray(blocks))return;const unique=new Map();for(const b of blocks){const key=this.key(b);if(!unique.has(key))unique.set(key,b);}const keys=[...unique.keys()];
+ async ensure(blocks){if(!this.zip||!Array.isArray(blocks))return;const epoch=this.revision,unique=new Map();for(const b of blocks){const key=this.key(b);if(!unique.has(key))unique.set(key,b);}const keys=[...unique.keys()];
   const queue=keys.filter(k=>!this.dataCache.has(k)&&!this.pending.has(k)).slice(0,1200);if(!queue.length)return;
-  const workers=Array.from({length:Math.min(5,queue.length)},async()=>{while(queue.length){const key=queue.shift(),block=unique.get(key);this.pending.add(key);try{this.dataCache.set(key,await this.build(block)||[]);}catch(e){this.dataCache.set(key,[]);this.missingTypes.add(stateId(block));this.reportError(key+': '+e.message);}finally{this.pending.delete(key);}}});await Promise.all(workers);this.notify();
+  const workers=Array.from({length:Math.min(5,queue.length)},async()=>{while(queue.length){const key=queue.shift(),block=unique.get(key);this.pending.add(key);try{const result=await this.build(block)||[];if(epoch===this.revision)this.dataCache.set(key,result);}catch(e){if(epoch===this.revision){this.dataCache.set(key,[]);this.missingTypes.add(stateId(block));this.reportError(key+': '+e.message);}}finally{this.pending.delete(key);}}});await Promise.all(workers);if(epoch===this.revision)this.notify();
  }
 }
 function indexedDBAvailable(){return typeof indexedDB!=='undefined';}

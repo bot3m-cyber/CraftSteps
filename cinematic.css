@@ -4,3 +4,78 @@
 .cs-step-page{min-height:100svh;display:flex;flex-direction:column;padding-bottom:calc(82px + env(safe-area-inset-bottom,0px))}.cs-step-pill{margin:15px 14px 12px;background:#222326;border-radius:30px;text-align:center;padding:13px 12px;font-weight:850;font-size:14px}.cs-step-progress{height:3px;background:#1d2121;margin:0 14px 12px}.cs-step-progress>i{display:block;height:100%;background:#dfad59;transition:width .25s}.cs-stage{position:relative;background:linear-gradient(#a7c7df,#d8e6e9 59%,#739fbe 59%,#5f82a5);height:min(45svh,530px);min-height:240px;overflow:hidden}.cs-stage canvas{width:100%;height:100%;display:block;touch-action:none}.cs-stage .cs-vanilla{position:absolute;top:9px;left:9px;max-width:calc(100% - 18px);font-size:11px;border-radius:9px;padding:8px 10px;background:#121b17d9;color:#fff;pointer-events:none}.cs-stage .cs-vanilla.loaded{background:#153b22cf;color:#d4ffdd}.cs-overlay-controls{position:absolute;right:10px;bottom:10px;display:flex;gap:7px}.cs-overlay-controls button{border:1px solid #ffffff99;background:#111b18db;color:#fff;border-radius:9px;padding:8px 11px;font-size:12px;min-height:36px;font-weight:800}.cs-message{padding:14px 16px 4px;line-height:1.45;text-align:center;font-size:12px;min-height:48px}.cs-material-block{padding:9px 15px 14px;min-height:150px}.cs-material-block h3{font-size:13px;margin:4px 0 10px}.cs-material-list{display:flex;align-items:start;gap:14px;overflow-x:auto;padding:3px 0 9px}.cs-material{flex:0 0 auto;min-width:68px;max-width:110px;text-align:center}.cs-material-icon{width:48px;height:48px;display:block;margin:auto auto 5px;border-radius:8px;background:#272b29}.cs-material small{display:block;color:#a9b5ad;font-size:10px;line-height:1.2}.cs-material strong{display:block;font-size:13px;margin-top:3px}.cs-tip{margin:3px 15px;color:#a5aea7;font-size:11px;text-align:center}.cs-step-footer{position:fixed;bottom:0;left:0;right:0;padding:12px 12px max(13px,env(safe-area-inset-bottom,0px));display:grid;grid-template-columns:1fr 1fr;gap:8px;background:#0c0d0ef9;border-top:1px solid #181a1b;z-index:12}.cs-step-footer button{border:0;background:#f7f8f6;color:#111;min-height:46px;border-radius:28px;font-weight:850;font-size:13px}.cs-step-footer button:disabled{color:#999;background:#353838}.cs-detail{max-width:860px;margin:0 auto;padding:20px 16px 110px}.cs-detail-preview{height:min(45svh,410px);border-radius:18px;background:#c0d5da;overflow:hidden}.cs-detail-preview canvas{width:100%;height:100%;display:block}.cs-detail h1{font-size:28px;margin:20px 0 8px}.cs-detail p{color:#c0c6c1;font-size:13px;line-height:1.6}.cs-detail-actions{display:flex;gap:9px;margin:19px 0}.cs-detail-actions>*{flex:1}.cs-detail .cs-material-list{margin-top:20px}.cs-asset-panel{padding:16px;background:#1d251f;border-radius:14px;border:1px solid #435648;margin:18px 0}.cs-asset-panel p{color:#bdc9bc;font-size:12px;line-height:1.5}.cs-upload{display:inline-flex;background:#e7bc6c;color:#241905;border-radius:12px;font-size:12px;font-weight:800;padding:12px 16px;cursor:pointer;position:relative}.cs-upload input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}.cs-asset-diagnostics{font-size:11px;line-height:1.5;color:#c9c4aa}.cs-asset-diagnostics.error{color:#ffb6b6}#cinematic-status{position:fixed;bottom:80px;left:50%;transform:translateX(-50%);z-index:30;background:#2e352e;color:#fff;font-size:12px;padding:12px 15px;border-radius:11px;box-shadow:0 6px 20px #0006;max-width:90%;display:none}#cinematic-status.visible{display:block}.cs-guide-actions{display:flex;gap:8px;justify-content:center;margin:10px 14px}.cs-guide-actions button{border:1px solid #474d49;border-radius:10px;background:#222524;color:#ddd;padding:8px 12px;font-size:11px}.cs-guide-actions button.active{background:#d7ad64;color:#15110a}.cs-empty{padding:26px;text-align:center;color:#aaa}.cs-hide{display:none!important}
 @media(min-width:720px){.cs-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.cs-card-canvas{height:200px}.cs-stage{height:min(54svh,700px)}.cs-step-page{max-width:900px;margin:auto}.cs-step-footer{left:50%;transform:translateX(-50%);max-width:900px}.cs-material-block{min-height:180px}.cs-header{max-width:1200px;margin:auto}}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
+
+
+/* GPU build mode: camera and quality settings on mobile and Android WebView. */
+.cs-gpu-tools{display:flex;justify-content:center;gap:8px;flex-wrap:wrap;padding:6px 14px 0}
+.cs-gpu-tools label{font-size:10px;font-weight:750;color:#cddacf;display:flex;align-items:center;gap:5px}
+.cs-gpu-tools select{background:#242d27;color:#e8f2e7;border:1px solid #4f6252;border-radius:8px;padding:7px 9px;min-height:34px;font-size:11px}
+.cs-gpu-error{position:absolute;bottom:49px;left:9px;right:9px;padding:10px 12px;background:#31271eee;color:#ffddbb;border:1px solid #cb9565;border-radius:10px;font-size:12px;line-height:1.5;pointer-events:none}
+#cs-stage[data-gpu=true]{touch-action:none}
+
+/* Android offline pack manager */
+.cs-pack-list{display:grid;gap:8px;margin:12px 0}
+.cs-pack-row{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;border:1px solid #506154;background:#202a22;border-radius:11px;padding:8px}
+.cs-pack-row label{display:flex;align-items:center;gap:9px;flex:1;min-width:135px;font-size:12px;font-weight:700;overflow-wrap:anywhere}
+.cs-pack-row label small{display:block;color:#a6b8aa;font-size:10px;margin-top:3px}
+.cs-pack-row button{border:1px solid #607c64;background:#314638;color:#ecf3eb;border-radius:9px;min-width:30px;min-height:34px;margin-inline:2px}
+.cs-pack-row button:disabled{opacity:.25}
+
+
+/* Visual Revolution – a larger, uncluttered mobile build workspace. */
+.cs-step-page .cs-stage{
+ height:clamp(300px,59svh,700px);
+ min-height:300px;
+ background:
+  radial-gradient(ellipse at 42% 23%,rgba(255,255,255,.55),transparent 60%),
+  linear-gradient(180deg,#b3d9ee 0%,#dcebed 64%,#8fac81 64.1%,#68845e 100%);
+ border-block:1px solid rgba(255,255,255,.15);
+}
+.cs-step-page .cs-stage canvas{image-rendering:auto}
+.cs-step-page .cs-step-pill{
+ background:linear-gradient(125deg,#2c322d,#202623);
+ border:1px solid #3c473e;
+ border-radius:14px;
+ font-size:clamp(14px,2.4vw,16px);
+ margin:9px 14px 9px;
+ padding:10px 12px;
+}
+.cs-step-page .cs-step-progress{height:5px;border-radius:20px;overflow:hidden;margin-bottom:8px}
+.cs-step-page .cs-step-progress i{border-radius:20px;background:linear-gradient(90deg,#8ebf72,#d7bf6a)}
+.cs-step-page .cs-message{line-height:1.55}
+.cs-viewcube{
+ position:absolute;z-index:2;right:9px;top:51px;
+ display:grid;grid-template-columns:repeat(3,minmax(0,1fr));
+ gap:4px;padding:6px;max-width:180px;
+ border:1px solid rgba(244,251,238,.5);
+ border-radius:13px;
+ background:rgba(22,33,28,.76);
+ box-shadow:0 6px 24px rgba(0,0,0,.16);
+ backdrop-filter:blur(8px);
+}
+.cs-viewcube button{
+ border:1px solid rgba(240,253,237,.25);
+ border-radius:8px;
+ padding:5px 5px;
+ min-width:44px;
+ min-height:34px;
+ background:rgba(227,242,225,.1);
+ color:#fff;
+ font:750 10px/1.2 system-ui,sans-serif;
+}
+.cs-viewcube button:first-child{background:#d7be82;color:#253021}
+.cs-viewcube button:active{transform:scale(.94)}
+.cs-viewcube button:focus-visible{outline:2px solid #f6c373;outline-offset:1px}
+.cs-overlay-controls{z-index:2}
+@media(min-width:720px){
+ .cs-step-page .cs-stage{height:min(68svh,740px)}
+ .cs-viewcube{top:12px;right:12px}
+}
+@media(max-height:500px) and (orientation:landscape){
+ .cs-step-page .cs-stage{height:72svh;min-height:180px}
+ .cs-viewcube{top:6px;right:6px;transform:scale(.82);transform-origin:top right}
+}
+@media(prefers-reduced-motion:reduce){
+ .cs-viewcube button{transition:none!important}
+ .cs-step-page .cs-step-progress i{transition:none!important}
+}

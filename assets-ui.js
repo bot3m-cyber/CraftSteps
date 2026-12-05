@@ -17,10 +17,22 @@ mount.innerHTML=[
   '<button class="vanilla-remove" type="button" data-auto-textures hidden>Erneut laden</button>',
  '</div>',
  '<div class="vanilla-status" id="vanilla-file-text" role="status" aria-live="polite"></div>',
- '<details class="vanilla-help"><summary>Wo finde ich meine Minecraft-Datei?</summary>',
+ '<details class="vanilla-help"><summary>Originaltexturen einrichten – Anleitung</summary>',
+  '<ol class="vanilla-steps">',
+   '<li><strong>Originaldatei finden</strong> – Minecraft Java installieren, im Windows-Explorer <code>%APPDATA%\\.minecraft\\versions</code> öffnen und die passende Versionsdatei <code>1.21.1.jar</code> auswählen.</li>',
+   '<li><strong>Datei einbinden</strong> – oben auf „Minecraft-Datei auswählen“ klicken. Auf Android zuerst deine eigene Java-Client-JAR vom PC auf das Handy kopieren.</li>',
+   '<li><strong>3D-Bauansicht öffnen</strong> – CraftSteps lädt Blockstates, Modelle und einzelne PNG-Dateien bei Bedarf. Im Status siehst du die Zahl geladener Modelle und erkannte Fehler.</li>',
+  '</ol>',
+  '<p><strong>Hinweis:</strong> Dateiinhalt bleibt auf deinem Gerät. Wird er erfolgreich im lokalen Browser-Speicher gespeichert, ist beim nächsten Start keine erneute Auswahl nötig. Ältere Browser und private Tabs können die dauerhafte Speicherung verhindern.</p>',
   '<p>Windows: <code>%APPDATA%\\.minecraft\\versions</code> öffnen, den Ordner deiner installierten Java-Version auswählen und die gleichnamige <code>.jar</code>-Datei laden.</p>',
   '<p>Handy: Kopiere deine eigene Java-Clientdatei vom PC auf dein Gerät und wähle sie hier aus. Die Webseite kann Minecraft-Dateien nicht automatisch finden.</p>',
-  '<p>Ein ZIP muss vollständige Blockstates, Modelle und Texturen enthalten. Einzelne Texture-Only-Resource-Packs können nicht allein als vollständige Vanilla-Quelle verwendet werden.</p>',
+  '<p>ZIPs mit ausschließlich Texturen kannst du im separaten Resource Pack Manager über die geladene Java-Datei legen. Ohne Basismodelle und Blockstates kann ein reines Texturpaket nicht alle Blöcke darstellen.</p>',
+ '</details>',
+ '<details class="craftsteps-packs" id="craftsteps-packs"><summary>Resource Packs und Mod-Texturen verwalten</summary>',
+  '<p>Wähle lokale .zip-Ressourcenpakete oder Mod-.jar-Dateien. Die unterste Ebene ist deine Vanilla-Java-Datei; das letzte aktivierte Paket hat die höchste Priorität. Enthaltener Java-Code wird niemals ausgeführt.</p>',
+  '<label class="vanilla-upload" for="craftsteps-pack-file">ZIP oder Mod-JAR hinzufügen<input id="craftsteps-pack-file" type="file" accept=".zip,.jar,application/zip,application/java-archive" aria-label="Ressourcenpaket oder Mod-JAR lokal auswählen"></label>',
+  '<ul id="craftsteps-pack-list" aria-label="Installierte Ressourcenpakete"></ul>',
+  '<p id="craftsteps-pack-feedback" role="status" aria-live="polite"></p>',
  '</details>',
  '<details class="vanilla-issues" id="vanilla-issues" hidden><summary id="vanilla-issues-title">Fehlende Modelle und Diagnose</summary><ul id="vanilla-issues-list"></ul></details>'
 ].join('');
@@ -36,6 +48,7 @@ function status(message,error=false){
 }
 function render(){
  const info=api.info();
+ renderPacks(info);
  const kind=info.kind==='java-client'?'Java-Client':'vollständiges Asset-ZIP';
  const mode=info.ready?'ready':download||info.status==='loading'?'loading':'missing';
  mount.className='vanilla-control vanilla-'+mode;
@@ -72,6 +85,48 @@ function render(){
    if(help)help.textContent=info.ready?'Originaldatei lokal geladen; keine Dateien hochgeladen.':'Bei Bedarf eine eigene Minecraft-Java-Datei auswählen (.jar).';
  }
 }
+function renderPacks(info){
+ const list=document.getElementById('craftsteps-pack-list');if(!list)return;
+ const packs=info.packs||[];list.replaceChildren();
+ if(!packs.length){const li=document.createElement('li');li.textContent='Noch keine zusätzlichen Ressourcenpakete geladen.';list.append(li);return;}
+ packs.forEach((pack,i)=>{
+  const li=document.createElement('li');li.className='craftsteps-pack-row';
+  const label=document.createElement('label');
+  const enabled=document.createElement('input');enabled.type='checkbox';enabled.checked=!!pack.enabled;enabled.dataset.packAction='toggle';enabled.dataset.packId=pack.id;label.append(enabled);
+  const title=document.createElement('span');title.textContent=pack.name+' · '+pack.kind+' · '+pack.textures+' Texturen · '+Math.round(pack.bytes/1024)+' KiB'+(pack.persisted?' · gespeichert':' · nur Sitzung');
+  label.append(title);li.append(label);
+  for(const [text,act,disabled] of [['↑','up',i===packs.length-1],['↓','down',i===0],['Entfernen','remove',false]]){
+   const b=document.createElement('button');b.type='button';b.textContent=text;b.dataset.packAction=act;b.dataset.packId=pack.id;b.disabled=disabled;
+   b.setAttribute('aria-label',text==='↑'?'Priorität erhöhen':text==='↓'?'Priorität senken':'Paket entfernen');
+   li.append(b);
+  }list.append(li);
+ });
+}
+document.addEventListener('change',async event=>{
+ if(event.target.id!=='craftsteps-pack-file'&&event.target.dataset?.packAction!=='toggle')return;
+ const feedback=document.getElementById('craftsteps-pack-feedback');
+ try{
+  if(event.target.id==='craftsteps-pack-file'){
+   const file=event.target.files?.[0];if(!file)return;
+   feedback.textContent='Prüfe Paketdatei lokal …';
+   const result=await api.addPack(file);feedback.textContent=result.packs.at(-1)?.persisted?'Paket geladen und gespeichert.':'Paket geladen. Lokale dauerhafte Speicherung ist auf diesem Gerät nicht verfügbar.';
+   event.target.value='';
+  }else{
+   await api.setPackEnabled(event.target.dataset.packId,event.target.checked);
+   feedback.textContent='Aktive Ressourcenpakete aktualisiert.';
+  }
+ }catch(error){feedback.textContent='Paketfehler: '+error.message;}
+});
+document.addEventListener('click',async event=>{
+ const button=event.target.closest('button[data-pack-action]');if(!button)return;
+ const feedback=document.getElementById('craftsteps-pack-feedback');
+ try{
+  if(button.dataset.packAction==='remove')await api.removePack(button.dataset.packId);
+  else if(button.dataset.packAction==='up')await api.movePack(button.dataset.packId,1);
+  else if(button.dataset.packAction==='down')await api.movePack(button.dataset.packId,-1);
+  feedback.textContent='Paket-Reihenfolge aktualisiert.';
+ }catch(error){feedback.textContent='Ressourcenpaket konnte nicht geändert werden: '+error.message;}
+});
 async function loadUserFile(file){
  if(!file||api.info().status==='loading')return;
  download?.abort();download=null;downloadFailed=false;

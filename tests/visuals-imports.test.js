@@ -42,7 +42,7 @@ test('negative Litematica region positions normalized',()=>{
 });
 test('reject malformed and oversized Litematica data',()=>{
   assert.throws(()=>parseLitematicBytes(Buffer.from('bad')),/NBT/);
-  const t=root([compound('Regions',[compound('room',[compound('Position',[intTag('X',0),intTag('Y',0),intTag('Z',0)]),compound('Size',[intTag('X',250),intTag('Y',250),intTag('Z',1)]),list('BlockStatePalette',10,[payloadCompound([stringTag('Name','minecraft:stone')])]),longArray('BlockStates',[0n])])])]);
+  const t=root([compound('Regions',[compound('room',[compound('Position',[intTag('X',0),intTag('Y',0),intTag('Z',0)]),compound('Size',[intTag('X',1100),intTag('Y',1100),intTag('Z',1)]),list('BlockStatePalette',10,[payloadCompound([stringTag('Name','minecraft:stone')])]),longArray('BlockStates',[0n])])])]);
   assert.throws(()=>parseLitematicBytes(t),/zu groß/);
 });
 test('legacy .schematic maps known IDs but marks unknown IDs clearly',()=>{

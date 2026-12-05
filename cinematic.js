@@ -2,14 +2,15 @@
  * User-owned Minecraft images/Java assets are never distributed by CraftSteps. */
 (function(){
 'use strict';
-const core=window.CraftStepsCore,visuals=window.CraftStepsVisuals,assets=window.CraftStepsAssets?.manager;
+const core=window.CraftStepsCore,visuals=window.CraftStepsVisuals,assets=window.CraftStepsAssets?.manager,gpu=window.CraftStepsGPU;
+const gpuReady=!!gpu?.supported?.();
 const root=document.getElementById('cinematic-app'),toastNode=document.getElementById('cinematic-status');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const items=core.builds;
 const get=(key,defaultValue)=>{try{return JSON.parse(localStorage.getItem('craftsteps:'+key))??defaultValue;}catch{return defaultValue;}};
 const save=(key,value)=>{try{localStorage.setItem('craftsteps:'+key,JSON.stringify(value));}catch{}};
-const st={screen:'home',id:null,step:1,category:'Alle',query:'',mode:'image',yaw:Math.PI/4,pitch:.6,zoom:1,
-  favorites:get('favorites',[]),progress:get('progress',{}),view:'all',animate:true,playing:false};
+const st={screen:'home',id:null,step:1,category:'Alle',query:'',mode:gpuReady?'3d':'image',yaw:Math.PI/4,pitch:.6,zoom:1,
+  favorites:get('favorites',[]),progress:get('progress',{}),view:'all',animate:true,playing:false,gpuProfile:get('gpuProfile','Balanced'),gpuProjection:get('gpuProjection','perspective'),daylight:get('gpuDaylight','noon')};
 let frameToken=0,reveal=1,lastStage=null,playTimer=null,toastTimer=null,drag=null;
 const build=()=>items.find(b=>b.id===st.id)||items[0];
 function message(text){
@@ -90,8 +91,17 @@ function guide(){
  const {b,data,materials}=stepEntries(),pct=st.step/b.steps.length*100;
  return nativeHeader(true)+'<div class="cs-step-page"><div class="cs-step-pill">Schritt '+st.step+' / '+b.steps.length+'</div>'+
  '<div class="cs-step-progress"><i style="width:'+pct+'%"></i></div>'+
- '<div class="cs-stage"><canvas id="cs-stage" role="img" aria-label="Bauschritt '+st.step+' mit farbig markierten Minecraft-Blöcken"></canvas>'+
- '<div class="cs-vanilla '+(assets?.info().ready?'loaded':'')+'" id="cs-asset-indicator">'+(assets?.info().ready?'✓ Originaltexturen aktiv':'Originaltexturen nicht geladen')+'</div>'+
+ '<div class="cs-stage"><canvas id="cs-stage" data-gpu="'+(st.mode==='3d')+'" role="img" aria-label="Bauschritt '+st.step+' mit farbig markierten Minecraft-Blöcken"></canvas>'+
+ '<div class="cs-vanilla '+(assets?.info().ready?'loaded':'')+'" id="cs-asset-indicator">'+(assets?.info().ready?(assets.info().images?'✓ Originaltexturen · '+assets.info().images+' PNGs':'Minecraft-Datei geladen · Texturen werden vorbereitet'):'Originaltexturen nicht geladen · Einstellungen öffnen')+'</div>'+
+ (st.mode==='3d'?'<nav class="cs-viewcube" aria-label="3D-Kameraansichten">'+
+   '<button type="button" data-action="view-preset" data-id="iso" aria-label="Isometrische Ansicht">3D</button>'+
+   '<button type="button" data-action="view-preset" data-id="top" aria-label="Von oben">Oben</button>'+
+   '<button type="button" data-action="view-preset" data-id="bottom" aria-label="Von unten">Unten</button>'+
+   '<button type="button" data-action="view-preset" data-id="front" aria-label="Vorderansicht">Vorne</button>'+
+   '<button type="button" data-action="view-preset" data-id="back" aria-label="Rückansicht">Hinten</button>'+
+   '<button type="button" data-action="view-preset" data-id="left" aria-label="Linke Seite">Links</button>'+
+   '<button type="button" data-action="view-preset" data-id="right" aria-label="Rechte Seite">Rechts</button>'+
+ '</nav>':'')+
  '<div class="cs-overlay-controls"><button type="button" data-action="switch-mode">'+(st.mode==='image'?'3D ansehen':'Bildansicht')+'</button>'+
  (st.mode==='3d'?'<button type="button" data-action="zoom-out" aria-label="Herauszoomen">−</button><button type="button" data-action="zoom-in" aria-label="Hineinzoomen">＋</button>':'')+'</div></div>'+
  '<div class="cs-message">'+esc(instruction({materials}))+'</div>'+
@@ -99,6 +109,7 @@ function guide(){
  '<button data-action="switch-mode" class="'+(st.mode==='3d'?'active':'')+'">3D drehen</button>'+
  '<button data-action="replay">↻ Animation</button>'+
  '<button data-action="autoplay">'+(st.playing?'Ⅱ Pause':'▶ Automatisch')+'</button></div>'+
+ (st.mode==='3d'?'<div class="cs-gpu-tools"><label>Kamera <select id="cs-gpu-projection"><option value="perspective" '+(st.gpuProjection==='perspective'?'selected':'')+'>Perspektive</option><option value="orthographic" '+(st.gpuProjection==='orthographic'?'selected':'')+'>Isometrisch</option></select></label><label>Grafik <select id="cs-gpu-profile">'+['Performance','Balanced','Vanilla','Cinematic','Ultra'].map(x=>'<option value="'+x+'" '+(st.gpuProfile===x?'selected':'')+'>'+x+'</option>').join('')+'</select></label><label>Tageszeit <select id="cs-gpu-daylight">'+[['dawn','Morgen'],['noon','Tag'],['dusk','Abend'],['night','Nacht']].map(([value,label])=>'<option value="'+value+'" '+(st.daylight===value?'selected':'')+'>'+label+'</option>').join('')+'</select></label></div>':'')+
  '<section class="cs-material-block"><h3>Blöcke</h3>'+materialHTML(materials)+
  (st.mode==='3d'?'<p class="cs-tip">Mit dem Finger drehen, auch unter die Plattform; mit +/− zoomen.</p>':'<p class="cs-tip">Der Bildmodus zeigt eine feste Bauperspektive wie in einer Fotoanleitung.</p>')+
  '</section></div>'+
@@ -107,13 +118,20 @@ function guide(){
 function settings(){
  const info=assets?.info()||{};
  const diagnostics=(info.diagnostics||[]).slice(0,5).join(' · ');
+ const packs=(info.packs||[]).map((p,i)=>'<div class="cs-pack-row"><label><input type="checkbox" data-pack-toggle="'+esc(p.id)+'" '+(p.enabled?'checked':'')+'><span>'+esc(p.name)+'<small>'+esc(p.kind)+' · '+p.textures+' Texturen'+(p.persisted?' · gespeichert':' · nur Sitzung')+'</small></span></label><div><button data-pack-move="'+esc(p.id)+'" data-direction="1" '+(i===(info.packs?.length||0)-1?'disabled':'')+' aria-label="Paket höher priorisieren">↑</button><button data-pack-move="'+esc(p.id)+'" data-direction="-1" '+(i===0?'disabled':'')+' aria-label="Paket niedriger priorisieren">↓</button><button data-pack-remove="'+esc(p.id)+'" aria-label="Paket entfernen">×</button></div></div>').join('');
+
  return nativeHeader(true)+'<div class="cs-detail"><h1>Originaltexturen</h1>'+
  '<div class="cs-asset-panel"><strong>'+ (info.ready?'✓ Minecraft-Datei geladen':'Minecraft-Java-Datei auswählen')+'</strong>'+
  '<p>'+(info.ready?'Version: '+esc(info.version||'unbekannt')+' · '+esc(info.source)+'.':'Ohne deine eigene Minecraft-Java-Clientdatei zeigt CraftSteps ausdrücklich nur neutrale Platzhalter.')+'</p>'+
+ '<button type="button" class="cs-btn" data-action="download-official-assets">Originaltexturen automatisch laden</button>'+
  '<label class="cs-upload">Originaldatei auswählen<input type="file" id="cs-file" accept=".jar,.zip,application/zip,application/java-archive"></label>'+
  '<p>Windows: %APPDATA%\\.minecraft\\versions\\ · Für Android kannst du die eigene .jar-Datei vorher vom PC auf das Handy kopieren. Sie wird nur lokal gelesen und gespeichert.</p>'+
  '<p class="cs-asset-diagnostics '+(diagnostics?'error':'')+'" id="cs-diagnostics">'+(diagnostics?esc(diagnostics):(info.persisted?'Für spätere Besuche lokal gespeichert.':''))+'</p>'+
  '<button class="cs-btn" type="button" data-action="remove-assets" '+(!info.ready?'disabled':'')+'>Geladene Datei entfernen</button></div>'+
+ '<section class="cs-asset-panel" aria-label="Ressourcenpaket-Manager"><h3>Resource Packs und Mod-Texturen</h3>'+
+ '<p>Importiere zusätzliche Minecraft-Ressourcenpakete (.zip) oder deklarative Mod-Ressourcen (.jar). Das zuletzt angezeigte aktive Paket hat die höchste Priorität. Java-Code wird nicht ausgeführt.</p>'+
+ '<label class="cs-upload">Paket hinzufügen<input type="file" id="cs-pack-file" accept=".zip,.jar,application/zip,application/java-archive"></label>'+
+ '<div class="cs-pack-list">'+(packs||'<p class="cs-sub">Noch keine zusätzlichen Pakete installiert.</p>')+'</div></section>'+
  '<h3>Weitere Funktionen</h3><div class="cs-detail-actions"><a class="cs-btn" href="image-studio.html">Bilder hochladen</a><a class="cs-btn" href="studio.html">3D-Bauplan importieren</a></div>'+
  '<p class="cs-sub">Offline verwendbare Android-App mit lokal gespeicherten Anleitungen. Eigene Bildanleitungen bleiben auf diesem Gerät. Nicht sämtliche speziellen Minecraft-Modelle sind bereits exakt gerendert.</p>'+
  '<a class="cs-btn" href="index.html">Erweiterte CraftSteps-Webansicht</a></div>'+bottomTabs();
@@ -121,6 +139,7 @@ function settings(){
 function render(){
  document.title='CraftSteps · '+(st.screen==='guide'?'Schritt '+st.step:st.screen==='detail'?build().name:'Bauguide');
  root.innerHTML=st.screen==='home'?home():st.screen==='guide'?guide():st.screen==='detail'?detail():settings();
+ gpu?.prune?.();
  requestAnimationFrame(drawCanvases);
 }
 function drawCanvases(){
@@ -140,15 +159,38 @@ function drawStage(){
  const {b,data}=stepEntries();
  const cameraYaw=st.mode==='image'?Math.PI/4:st.yaw;
  const cameraPitch=st.mode==='image'?.75:st.pitch;
- const added=data.current;
- visuals.draw(canvas,b,{
-  blocks:data.placed,highlight:added,
+ const options={
+  blocks:data.placed,highlight:data.current,
   guideStage:true,hideBadge:true,context:'cinematic',
   outlineColors:typeof visuals.materialOutlineColors==='function'?visuals.materialOutlineColors(b.blocks):null,
   yaw:cameraYaw,pitch:cameraPitch,
   zoom:st.mode==='image'?1:st.zoom,followStep:true,
   stepReveal:reveal,inPlaceReveal:false,limit:3500
- });
+ };
+ if(st.mode==='3d'&&gpuReady){
+  try{
+   const info=assets?.info?.()||{};
+   gpu.draw(canvas,b,{...options,manager:assets,fallback:visuals,
+    projection:st.gpuProjection,profile:st.gpuProfile,daylight:st.daylight,
+    sceneKey:b.id+'|'+st.step+'|'+info.source+'|'+info.revision+'|'+info.models+'|'+info.images
+   });
+   canvas.parentElement?.querySelector('.cs-gpu-error')?.remove();
+   return;
+  }catch(e){
+   if(!canvas.parentElement?.querySelector('.cs-gpu-error')){
+    const note=document.createElement('div');note.className='cs-gpu-error';note.setAttribute('role','alert');
+    note.textContent='GPU-Anzeige konnte nicht gestartet werden: '+e.message+'. Bitte zur Bildansicht wechseln.';
+    canvas.parentElement?.appendChild(note);
+   }
+   console.warn('CraftSteps GPU:',e);
+   return;
+  }
+ }
+ if(st.mode==='3d'&&!gpuReady&&!canvas.parentElement?.querySelector('.cs-gpu-error')){
+  const note=document.createElement('div');note.className='cs-gpu-error';note.textContent='WebGL2 ist nicht verfügbar; vereinfachte 2D-Vorschau aktiv.';
+  canvas.parentElement?.appendChild(note);
+ }
+ visuals.draw(canvas,b,options);
 }
 function saveProgress(){
  st.progress[st.id]=st.step;
@@ -182,12 +224,38 @@ function go(screen,id){
  st.screen=screen;
  if(screen==='guide'){
   st.step=Math.max(1,Math.min(build().steps.length,Number(st.progress[st.id])||1));
-  st.mode='image';st.yaw=Math.PI/4;st.pitch=.6;st.zoom=1;
+  st.mode=gpuReady?'3d':'image';st.yaw=Math.PI/4;st.pitch=.6;st.zoom=1;
  }
  if(screen==='home'){st.view='all';st.category='Alle';}
  history.pushState({screen:st.screen,id:st.id},'',screen==='guide'?'?build='+encodeURIComponent(st.id):screen==='detail'?'?detail='+encodeURIComponent(st.id):'cinematic.html');
  render();if(screen==='guide')animate();
  window.scrollTo({top:0,behavior:'instant'});
+}
+let viewMotion=0;
+function viewPreset(name){
+ const target={
+  iso:[Math.PI/4,.63],
+  top:[Math.PI/4,1.48],
+  bottom:[Math.PI/4,-1.48],
+  front:[0,0],
+  back:[Math.PI,0],
+  left:[-Math.PI/2,0],
+  right:[Math.PI/2,0]
+ }[name];
+ if(!target||st.mode!=='3d')return;
+ const token=++viewMotion,fromYaw=st.yaw,fromPitch=st.pitch;
+ const desiredYaw=fromYaw+Math.atan2(Math.sin(target[0]-fromYaw),Math.cos(target[0]-fromYaw));
+ const start=performance.now(),duration=window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches?0:340;
+ function advance(now){
+  if(viewMotion!==token||st.screen!=='guide')return;
+  const t=duration?Math.min(1,(now-start)/duration):1;
+  const eased=t*t*(3-2*t);
+  st.yaw=fromYaw+(desiredYaw-fromYaw)*eased;
+  st.pitch=fromPitch+(target[1]-fromPitch)*eased;
+  drawStage();
+  if(t<1)requestAnimationFrame(advance);
+ }
+ requestAnimationFrame(advance);
 }
 function perform(action,id){
  switch(action){
@@ -203,6 +271,7 @@ function perform(action,id){
   case 'switch-mode':st.mode=st.mode==='image'?'3d':'image';render();break;
   case 'zoom-in':st.zoom=Math.min(2.4,st.zoom+.18);drawStage();break;
   case 'zoom-out':st.zoom=Math.max(.48,st.zoom-.18);drawStage();break;
+  case 'view-preset':viewPreset(id);break;
   case 'replay':animate();break;
   case 'autoplay':
     if(st.playing){stopAuto();render();break;}
@@ -211,10 +280,20 @@ function perform(action,id){
       if(st.screen!=='guide'||st.step>=build().steps.length){stopAuto();render();return;}
       changeStep(1);
     },1700);break;
+  case 'download-official-assets':void automaticTextures({requested:true});break;
   case 'remove-assets':void assets?.clear().then(()=>{message('Lokale Texturen entfernt.');render();});break;
  }
 }
 root.addEventListener('click',event=>{
+ const order=event.target.closest('[data-pack-move]');
+ const remove=event.target.closest('[data-pack-remove]');
+ if(order||remove){
+  event.preventDefault();
+  void (order?assets.movePack(order.dataset.packMove,Number(order.dataset.direction)):assets.removePack(remove.dataset.packRemove))
+   .then(()=>{render();message(order?'Paketpriorität aktualisiert.':'Paket entfernt.');})
+   .catch(e=>message('Paketfehler: '+e.message));
+  return;
+ }
  const element=event.target.closest('[data-action]');
  if(element){event.preventDefault();perform(element.dataset.action,element.dataset.id);}
 });
@@ -225,6 +304,21 @@ root.addEventListener('input',event=>{
  }
 });
 root.addEventListener('change',async event=>{
+ if(event.target.id==='cs-pack-file'){
+  const file=event.target.files?.[0];if(!file)return;
+  message('Prüfe Ressourcenpaket …');
+  try{const info=await assets.addPack(file);message(info.packs.at(-1)?.persisted?'Ressourcenpaket gespeichert.':'Paket geladen; dauerhafte Speicherung nicht verfügbar.');render();}
+  catch(e){message('Paket konnte nicht geladen werden: '+e.message);}
+  return;
+ }
+ if(event.target.dataset?.packToggle){
+  try{await assets.setPackEnabled(event.target.dataset.packToggle,event.target.checked);render();}
+  catch(e){message('Ressourcenpaket-Fehler: '+e.message);}
+  return;
+ }
+ if(event.target.id==='cs-gpu-projection'){st.gpuProjection=event.target.value;save('gpuProjection',st.gpuProjection);render();return;}
+ if(event.target.id==='cs-gpu-profile'){st.gpuProfile=event.target.value;save('gpuProfile',st.gpuProfile);render();return;}
+ if(event.target.id==='cs-gpu-daylight'){st.daylight=event.target.value;save('gpuDaylight',st.daylight);render();return;}
  if(event.target.id!=='cs-file')return;
  const file=event.target.files?.[0];if(!file)return;
  message('Lese Originaltexturen aus deiner Datei …');
@@ -235,20 +329,32 @@ root.addEventListener('change',async event=>{
  }catch(error){message('Minecraft-Datei konnte nicht geladen werden: '+error.message);}
  event.target.value='';
 });
+const activeTouches=new Map();
+let previousPinch=0;
 root.addEventListener('pointerdown',event=>{
  if(event.target.id!=='cs-stage'||st.mode!=='3d')return;
- drag={pointer:event.pointerId,x:event.clientX,y:event.clientY};
+ viewMotion++;
+ activeTouches.set(event.pointerId,{x:event.clientX,y:event.clientY});
+ if(activeTouches.size===1)drag={pointer:event.pointerId,x:event.clientX,y:event.clientY};
+ if(activeTouches.size===2)previousPinch=0;
  event.target.setPointerCapture?.(event.pointerId);
 });
 root.addEventListener('pointermove',event=>{
- if(!drag||drag.pointer!==event.pointerId||st.screen!=='guide')return;
+ if(st.screen!=='guide'||st.mode!=='3d'||!activeTouches.has(event.pointerId))return;
+ activeTouches.set(event.pointerId,{x:event.clientX,y:event.clientY});
+ if(activeTouches.size===2){
+  const [a,b]=[...activeTouches.values()],distance=Math.hypot(a.x-b.x,a.y-b.y);
+  if(previousPinch>2&&distance>2)st.zoom=Math.max(.48,Math.min(3.2,st.zoom*distance/previousPinch));
+  previousPinch=distance;drawStage();return;
+ }
+ if(!drag||drag.pointer!==event.pointerId)return;
  st.yaw+=(event.clientX-drag.x)*.012;
- st.pitch=Math.max(-1.42,Math.min(1.42,st.pitch+(event.clientY-drag.y)*.009));
- drag.x=event.clientX;drag.y=event.clientY;
- drawStage();
+ st.pitch=Math.max(-1.48,Math.min(1.48,st.pitch+(event.clientY-drag.y)*.009));
+ drag.x=event.clientX;drag.y=event.clientY;drawStage();
 });
-root.addEventListener('pointerup',()=>{drag=null;});
-root.addEventListener('pointercancel',()=>{drag=null;});
+function endCameraGesture(event){activeTouches.delete(event.pointerId);drag=null;previousPinch=0;}
+root.addEventListener('pointerup',endCameraGesture);
+root.addEventListener('pointercancel',endCameraGesture);
 document.addEventListener('keydown',event=>{
  if(st.screen!=='guide'||['INPUT','TEXTAREA'].includes(document.activeElement?.tagName))return;
  if(event.key==='ArrowRight')changeStep(1);
@@ -263,8 +369,36 @@ window.addEventListener('popstate',()=>{
  render();
 });
 if(assets){
- assets.subscribe(()=>{requestAnimationFrame(drawCanvases);const badge=root.querySelector('#cs-asset-indicator');if(badge){const status=assets.info();badge.textContent=status.ready?'✓ Originaltexturen aktiv':'Originaltexturen nicht geladen';badge.classList.toggle('loaded',status.ready);}});
- void assets.restore().then(()=>{render();}).catch(error=>message('Lokale Minecraft-Datei nicht geladen: '+error.message));
+ assets.subscribe(()=>{requestAnimationFrame(drawCanvases);const badge=root.querySelector('#cs-asset-indicator');if(badge){const status=assets.info();badge.textContent=status.ready?(status.images?'✓ Originaltexturen · '+status.images+' PNGs':'Minecraft-Datei geladen · Texturen werden vorbereitet'):'Originaltexturen nicht geladen · Einstellungen öffnen';badge.classList.toggle('loaded',status.ready);}});
+ void assets.restore().then(()=>{
+   render();
+   if(!assets?.info?.().ready)void automaticTextures({requested:false});
+  }).catch(error=>{
+   message('Lokale Minecraft-Datei nicht geladen: '+error.message);
+   void automaticTextures({requested:false});
+  });
+}
+let automaticTexturesInFlight=null;
+async function automaticTextures({requested=false}={}){
+ if(automaticTexturesInFlight)return automaticTexturesInFlight;
+ if(!window.CraftStepsAssets?.fetchDefaultClient)return;
+ if(assets.info().ready){if(requested)message('Die Originaltexturen sind bereits geladen.');return;}
+ const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),60000);
+ message('Lade Minecraft 1.21.1 über die geprüfte offizielle Quelle …');
+ automaticTexturesInFlight=(async()=>{
+  try{
+   const jar=await window.CraftStepsAssets.fetchDefaultClient(controller.signal);
+   if(assets.info().ready)return;
+   const info=await assets.load(jar);
+   if(!info.persisted)message('Originaltexturen geladen. Der Gerätespeicher reicht möglicherweise nicht für dauerhafte Speicherung.');
+   else message('Originaltexturen geladen und lokal gespeichert.');
+   render();
+  }catch(error){
+   message('Minecraft-Originaltexturen nicht automatisch verfügbar. Bitte deine Java-Client-JAR unter Einstellungen auswählen.');
+   console.warn('CraftSteps original Minecraft textures:',error);
+  }finally{clearTimeout(timeout);automaticTexturesInFlight=null;}
+ })();
+ return automaticTexturesInFlight;
 }
 async function loadDrafts(){
  try{
@@ -275,7 +409,7 @@ async function loadDrafts(){
   }
  }catch{}
  const q=new URLSearchParams(location.search);
- if(q.has('build')&&items.some(b=>b.id===q.get('build'))){st.id=q.get('build');st.screen='guide';st.step=Math.max(1,Math.min(build().steps.length,Number(st.progress[st.id])||1));}
+ if(q.has('build')&&items.some(b=>b.id===q.get('build'))){st.id=q.get('build');st.screen='guide';st.mode=gpuReady?'3d':'image';st.step=Math.max(1,Math.min(build().steps.length,Number(st.progress[st.id])||1));}
  else if(q.has('detail')&&items.some(b=>b.id===q.get('detail'))){st.id=q.get('detail');st.screen='detail';}
  render();
 }
