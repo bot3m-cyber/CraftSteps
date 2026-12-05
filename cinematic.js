@@ -109,6 +109,8 @@ function guide(){
 function settings(){
  const info=assets?.info()||{};
  const diagnostics=(info.diagnostics||[]).slice(0,5).join(' · ');
+ const packs=(info.packs||[]).map((p,i)=>'<div class="cs-pack-row"><label><input type="checkbox" data-pack-toggle="'+esc(p.id)+'" '+(p.enabled?'checked':'')+'><span>'+esc(p.name)+'<small>'+esc(p.kind)+' · '+p.textures+' Texturen'+(p.persisted?' · gespeichert':' · nur Sitzung')+'</small></span></label><div><button data-pack-move="'+esc(p.id)+'" data-direction="1" '+(i===(info.packs?.length||0)-1?'disabled':'')+' aria-label="Paket höher priorisieren">↑</button><button data-pack-move="'+esc(p.id)+'" data-direction="-1" '+(i===0?'disabled':'')+' aria-label="Paket niedriger priorisieren">↓</button><button data-pack-remove="'+esc(p.id)+'" aria-label="Paket entfernen">×</button></div></div>').join('');
+
  return nativeHeader(true)+'<div class="cs-detail"><h1>Originaltexturen</h1>'+
  '<div class="cs-asset-panel"><strong>'+ (info.ready?'✓ Minecraft-Datei geladen':'Minecraft-Java-Datei auswählen')+'</strong>'+
  '<p>'+(info.ready?'Version: '+esc(info.version||'unbekannt')+' · '+esc(info.source)+'.':'Ohne deine eigene Minecraft-Java-Clientdatei zeigt CraftSteps ausdrücklich nur neutrale Platzhalter.')+'</p>'+
@@ -116,6 +118,10 @@ function settings(){
  '<p>Windows: %APPDATA%\\.minecraft\\versions\\ · Für Android kannst du die eigene .jar-Datei vorher vom PC auf das Handy kopieren. Sie wird nur lokal gelesen und gespeichert.</p>'+
  '<p class="cs-asset-diagnostics '+(diagnostics?'error':'')+'" id="cs-diagnostics">'+(diagnostics?esc(diagnostics):(info.persisted?'Für spätere Besuche lokal gespeichert.':''))+'</p>'+
  '<button class="cs-btn" type="button" data-action="remove-assets" '+(!info.ready?'disabled':'')+'>Geladene Datei entfernen</button></div>'+
+ '<section class="cs-asset-panel" aria-label="Ressourcenpaket-Manager"><h3>Resource Packs und Mod-Texturen</h3>'+
+ '<p>Importiere zusätzliche Minecraft-Ressourcenpakete (.zip) oder deklarative Mod-Ressourcen (.jar). Das zuletzt angezeigte aktive Paket hat die höchste Priorität. Java-Code wird nicht ausgeführt.</p>'+
+ '<label class="cs-upload">Paket hinzufügen<input type="file" id="cs-pack-file" accept=".zip,.jar,application/zip,application/java-archive"></label>'+
+ '<div class="cs-pack-list">'+(packs||'<p class="cs-sub">Noch keine zusätzlichen Pakete installiert.</p>')+'</div></section>'+
  '<h3>Weitere Funktionen</h3><div class="cs-detail-actions"><a class="cs-btn" href="image-studio.html">Bilder hochladen</a><a class="cs-btn" href="studio.html">3D-Bauplan importieren</a></div>'+
  '<p class="cs-sub">Offline verwendbare Android-App mit lokal gespeicherten Anleitungen. Eigene Bildanleitungen bleiben auf diesem Gerät. Nicht sämtliche speziellen Minecraft-Modelle sind bereits exakt gerendert.</p>'+
  '<a class="cs-btn" href="index.html">Erweiterte CraftSteps-Webansicht</a></div>'+bottomTabs();
@@ -241,6 +247,15 @@ function perform(action,id){
  }
 }
 root.addEventListener('click',event=>{
+ const order=event.target.closest('[data-pack-move]');
+ const remove=event.target.closest('[data-pack-remove]');
+ if(order||remove){
+  event.preventDefault();
+  void (order?assets.movePack(order.dataset.packMove,Number(order.dataset.direction)):assets.removePack(remove.dataset.packRemove))
+   .then(()=>{render();message(order?'Paketpriorität aktualisiert.':'Paket entfernt.');})
+   .catch(e=>message('Paketfehler: '+e.message));
+  return;
+ }
  const element=event.target.closest('[data-action]');
  if(element){event.preventDefault();perform(element.dataset.action,element.dataset.id);}
 });
@@ -251,6 +266,18 @@ root.addEventListener('input',event=>{
  }
 });
 root.addEventListener('change',async event=>{
+ if(event.target.id==='cs-pack-file'){
+  const file=event.target.files?.[0];if(!file)return;
+  message('Prüfe Ressourcenpaket …');
+  try{const info=await assets.addPack(file);message(info.packs.at(-1)?.persisted?'Ressourcenpaket gespeichert.':'Paket geladen; dauerhafte Speicherung nicht verfügbar.');render();}
+  catch(e){message('Paket konnte nicht geladen werden: '+e.message);}
+  return;
+ }
+ if(event.target.dataset?.packToggle){
+  try{await assets.setPackEnabled(event.target.dataset.packToggle,event.target.checked);render();}
+  catch(e){message('Ressourcenpaket-Fehler: '+e.message);}
+  return;
+ }
  if(event.target.id==='cs-gpu-projection'){st.gpuProjection=event.target.value;save('gpuProjection',st.gpuProjection);render();return;}
  if(event.target.id==='cs-gpu-profile'){st.gpuProfile=event.target.value;save('gpuProfile',st.gpuProfile);render();return;}
  if(event.target.id!=='cs-file')return;
