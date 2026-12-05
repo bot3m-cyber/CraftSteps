@@ -337,3 +337,17 @@ body[data-view="home"] .catalog .gallery-filters{order:-1;margin:3px 0 24px}
 .gpu-feedback{position:absolute;left:8px;right:8px;bottom:10px;z-index:3;max-height:48%;overflow-y:auto;background:#202d23ee;border:1px solid #f1ac80;border-radius:9px;color:#fff4db;font-size:12px;line-height:1.55;padding:11px 12px;pointer-events:none}
 canvas.voxel[data-gpu=true]{touch-action:none}
 @media(max-width:650px){.gpu-controls{gap:4px}.gpu-controls label{flex:1 1 43%;justify-content:center;font-size:10px}.gpu-controls select{min-width:0;width:min(100%,130px)}.gpu-controls button{flex:1 1 auto}}
+
+/* CraftSteps Resource Packs v0.12: accessible local overlay manager. */
+.craftsteps-packs{flex:1 1 100%;min-width:0;padding:10px 12px;border:1px solid #7d9781;border-radius:12px;background:#eff5ed;color:#26372b}
+.craftsteps-packs summary{font-weight:800;cursor:pointer}
+.craftsteps-packs>p{font-size:12px;line-height:1.55}
+#craftsteps-pack-list{list-style:none;padding:0;margin:10px 0;display:grid;gap:7px}
+.craftsteps-pack-row{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;border:1px solid #b1c2b5;border-radius:10px;background:#fff;padding:7px 8px}
+.craftsteps-pack-row label{display:flex;align-items:center;gap:7px;min-width:130px;flex:1;font-size:12px;overflow-wrap:anywhere}
+.craftsteps-pack-row button{border:1px solid #9aae9e;border-radius:8px;background:#e4eae4;color:#223426;padding:6px 9px;min-height:34px;margin-inline:2px}
+.craftsteps-pack-row button:disabled{opacity:.3}
+#craftsteps-pack-feedback{font-size:12px;min-height:1.5em}
+body.dark .craftsteps-packs{background:#26332a;color:#eff8ed;border-color:#58705b}
+body.dark .craftsteps-pack-row{background:#344238;border-color:#58705b}
+body.dark .craftsteps-pack-row button{background:#3b4e40;color:#eff8ed;border-color:#69836d}
