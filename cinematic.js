@@ -9,7 +9,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const items=core.builds;
 const get=(key,defaultValue)=>{try{return JSON.parse(localStorage.getItem('craftsteps:'+key))??defaultValue;}catch{return defaultValue;}};
 const save=(key,value)=>{try{localStorage.setItem('craftsteps:'+key,JSON.stringify(value));}catch{}};
-const st={screen:'home',id:null,step:1,category:'Alle',query:'',mode:'image',yaw:Math.PI/4,pitch:.6,zoom:1,
+const st={screen:'home',id:null,step:1,category:'Alle',query:'',mode:gpuReady?'3d':'image',yaw:Math.PI/4,pitch:.6,zoom:1,
   favorites:get('favorites',[]),progress:get('progress',{}),view:'all',animate:true,playing:false,gpuProfile:get('gpuProfile','Balanced'),gpuProjection:get('gpuProjection','perspective'),daylight:get('gpuDaylight','noon')};
 let frameToken=0,reveal=1,lastStage=null,playTimer=null,toastTimer=null,drag=null;
 const build=()=>items.find(b=>b.id===st.id)||items[0];
@@ -123,6 +123,7 @@ function settings(){
  return nativeHeader(true)+'<div class="cs-detail"><h1>Originaltexturen</h1>'+
  '<div class="cs-asset-panel"><strong>'+ (info.ready?'✓ Minecraft-Datei geladen':'Minecraft-Java-Datei auswählen')+'</strong>'+
  '<p>'+(info.ready?'Version: '+esc(info.version||'unbekannt')+' · '+esc(info.source)+'.':'Ohne deine eigene Minecraft-Java-Clientdatei zeigt CraftSteps ausdrücklich nur neutrale Platzhalter.')+'</p>'+
+ '<button type="button" class="cs-btn" data-action="download-official-assets">Originaltexturen automatisch laden</button>'+
  '<label class="cs-upload">Originaldatei auswählen<input type="file" id="cs-file" accept=".jar,.zip,application/zip,application/java-archive"></label>'+
  '<p>Windows: %APPDATA%\\.minecraft\\versions\\ · Für Android kannst du die eigene .jar-Datei vorher vom PC auf das Handy kopieren. Sie wird nur lokal gelesen und gespeichert.</p>'+
  '<p class="cs-asset-diagnostics '+(diagnostics?'error':'')+'" id="cs-diagnostics">'+(diagnostics?esc(diagnostics):(info.persisted?'Für spätere Besuche lokal gespeichert.':''))+'</p>'+
@@ -223,7 +224,7 @@ function go(screen,id){
  st.screen=screen;
  if(screen==='guide'){
   st.step=Math.max(1,Math.min(build().steps.length,Number(st.progress[st.id])||1));
-  st.mode='image';st.yaw=Math.PI/4;st.pitch=.6;st.zoom=1;
+  st.mode=gpuReady?'3d':'image';st.yaw=Math.PI/4;st.pitch=.6;st.zoom=1;
  }
  if(screen==='home'){st.view='all';st.category='Alle';}
  history.pushState({screen:st.screen,id:st.id},'',screen==='guide'?'?build='+encodeURIComponent(st.id):screen==='detail'?'?detail='+encodeURIComponent(st.id):'cinematic.html');
@@ -279,6 +280,7 @@ function perform(action,id){
       if(st.screen!=='guide'||st.step>=build().steps.length){stopAuto();render();return;}
       changeStep(1);
     },1700);break;
+  case 'download-official-assets':void automaticTextures({requested:true});break;
   case 'remove-assets':void assets?.clear().then(()=>{message('Lokale Texturen entfernt.');render();});break;
  }
 }
@@ -368,7 +370,35 @@ window.addEventListener('popstate',()=>{
 });
 if(assets){
  assets.subscribe(()=>{requestAnimationFrame(drawCanvases);const badge=root.querySelector('#cs-asset-indicator');if(badge){const status=assets.info();badge.textContent=status.ready?'✓ Originaltexturen aktiv':'Originaltexturen nicht geladen';badge.classList.toggle('loaded',status.ready);}});
- void assets.restore().then(()=>{render();}).catch(error=>message('Lokale Minecraft-Datei nicht geladen: '+error.message));
+ void assets.restore().then(()=>{
+   render();
+   if(!assets?.info?.().ready)void automaticTextures({requested:false});
+  }).catch(error=>{
+   message('Lokale Minecraft-Datei nicht geladen: '+error.message);
+   void automaticTextures({requested:false});
+  });
+}
+let automaticTexturesInFlight=null;
+async function automaticTextures({requested=false}={}){
+ if(automaticTexturesInFlight)return automaticTexturesInFlight;
+ if(!window.CraftStepsAssets?.fetchDefaultClient)return;
+ if(assets.info().ready){if(requested)message('Die Originaltexturen sind bereits geladen.');return;}
+ const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),60000);
+ message('Lade Minecraft 1.21.1 über die geprüfte offizielle Quelle …');
+ automaticTexturesInFlight=(async()=>{
+  try{
+   const jar=await window.CraftStepsAssets.fetchDefaultClient(controller.signal);
+   if(assets.info().ready)return;
+   const info=await assets.load(jar);
+   if(!info.persisted)message('Originaltexturen geladen. Der Gerätespeicher reicht möglicherweise nicht für dauerhafte Speicherung.');
+   else message('Originaltexturen geladen und lokal gespeichert.');
+   render();
+  }catch(error){
+   message('Minecraft-Originaltexturen nicht automatisch verfügbar. Bitte deine Java-Client-JAR unter Einstellungen auswählen.');
+   console.warn('CraftSteps original Minecraft textures:',error);
+  }finally{clearTimeout(timeout);automaticTexturesInFlight=null;}
+ })();
+ return automaticTexturesInFlight;
 }
 async function loadDrafts(){
  try{
@@ -379,7 +409,7 @@ async function loadDrafts(){
   }
  }catch{}
  const q=new URLSearchParams(location.search);
- if(q.has('build')&&items.some(b=>b.id===q.get('build'))){st.id=q.get('build');st.screen='guide';st.step=Math.max(1,Math.min(build().steps.length,Number(st.progress[st.id])||1));}
+ if(q.has('build')&&items.some(b=>b.id===q.get('build'))){st.id=q.get('build');st.screen='guide';st.mode=gpuReady?'3d':'image';st.step=Math.max(1,Math.min(build().steps.length,Number(st.progress[st.id])||1));}
  else if(q.has('detail')&&items.some(b=>b.id===q.get('detail'))){st.id=q.get('detail');st.screen='detail';}
  render();
 }
