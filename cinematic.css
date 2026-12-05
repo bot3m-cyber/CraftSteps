@@ -12,3 +12,11 @@
 .cs-gpu-tools select{background:#242d27;color:#e8f2e7;border:1px solid #4f6252;border-radius:8px;padding:7px 9px;min-height:34px;font-size:11px}
 .cs-gpu-error{position:absolute;bottom:49px;left:9px;right:9px;padding:10px 12px;background:#31271eee;color:#ffddbb;border:1px solid #cb9565;border-radius:10px;font-size:12px;line-height:1.5;pointer-events:none}
 #cs-stage[data-gpu=true]{touch-action:none}
+
+/* Android offline pack manager */
+.cs-pack-list{display:grid;gap:8px;margin:12px 0}
+.cs-pack-row{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;border:1px solid #506154;background:#202a22;border-radius:11px;padding:8px}
+.cs-pack-row label{display:flex;align-items:center;gap:9px;flex:1;min-width:135px;font-size:12px;font-weight:700;overflow-wrap:anywhere}
+.cs-pack-row label small{display:block;color:#a6b8aa;font-size:10px;margin-top:3px}
+.cs-pack-row button{border:1px solid #607c64;background:#314638;color:#ecf3eb;border-radius:9px;min-width:30px;min-height:34px;margin-inline:2px}
+.cs-pack-row button:disabled{opacity:.25}
