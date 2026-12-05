@@ -112,3 +112,27 @@ test('failed local persistence does not hide loaded textures or claim they were 
   assert.ok(info.diagnostics.some(msg=>msg.includes('nicht')||msg.includes('weg')));
  }finally{globalThis.indexedDB=original;}
 });
+
+
+test('water and lava preview surfaces use actual provided texture images, not fabricated gray opaque cubes',async()=>{
+ const manager=new AssetManager(),previous=globalThis.createImageBitmap;
+ globalThis.createImageBitmap=async blob=>({width:16,height:16,testBytes:Buffer.from(await blob.arrayBuffer()).toString()});
+ try{
+  const file=assetFile({
+   'assets/minecraft/textures/block/water_still.png':Buffer.from('owned-water-test-png'),
+   'assets/minecraft/textures/block/lava_still.png':Buffer.from('owned-lava-test-png')
+  });
+  await manager.load(file,{persist:false});
+  const water={type:'water',blockId:'minecraft:water',properties:{level:'0'},x:0,y:0,z:0};
+  const lava={type:'lava',blockId:'minecraft:lava',properties:{level:'3'},x:2,y:0,z:0};
+  await manager.ensure([water,lava]);
+  const w=manager.get(water),l=manager.get(lava);
+  assert.equal(w[0].specialRenderer,'approximate-fluid');
+  assert.equal(l[0].specialRenderer,'approximate-fluid');
+  assert.equal(w[0].elements[0].faces.up.image.testBytes,'owned-water-test-png');
+  assert.equal(l[0].elements[0].faces.up.image.testBytes,'owned-lava-test-png');
+  assert.equal(w[0].elements[0].to[1],15);
+  assert.ok(l[0].elements[0].to[1]<15);
+  assert.ok(manager.info().diagnostics.some(msg=>msg.includes('Flüssigkeitsgeometrie')));
+ }finally{globalThis.createImageBitmap=previous;}
+});
