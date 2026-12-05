@@ -44,6 +44,16 @@ try{
  assert.ok(state.rendering?.gpu===true,'real WebGL2 scene must render: '+state.error);
  assert.ok(state.rendering.blocks>0,'nonempty original block positions are drawn');
  assert.ok(state.rendering.drawCalls>0,'GPU draw calls executed');
+ assert.equal(await page.locator('.cs-viewcube button').count(),7,'accessible ViewCube with 7 camera presets');
+ await page.locator('.cs-viewcube [data-action="view-preset"][data-id="bottom"]').click();
+ await page.waitForTimeout(470);
+ const below=await page.evaluate(()=>window.CraftStepsGPU?.diagnostics(document.querySelector('#cs-stage')));
+ assert.ok(below.cameraPitch < -1.2,'ViewCube must show the underside, not just toggle a label');
+ await page.locator('#cs-gpu-daylight').selectOption('night');
+ await page.waitForTimeout(100);
+ const night=await page.evaluate(()=>window.CraftStepsGPU?.diagnostics(document.querySelector('#cs-stage')));
+ assert.equal(night.daylight,'night','night lighting must reach the GPU shader');
+
  await page.screenshot({path:'browser-artifacts/02-webgl-guide.png',fullPage:true});
  await page.locator('[data-action="next"]').click();
  await page.waitForTimeout(120);
