@@ -92,7 +92,7 @@ function guide(){
  return nativeHeader(true)+'<div class="cs-step-page"><div class="cs-step-pill">Schritt '+st.step+' / '+b.steps.length+'</div>'+
  '<div class="cs-step-progress"><i style="width:'+pct+'%"></i></div>'+
  '<div class="cs-stage"><canvas id="cs-stage" data-gpu="'+(st.mode==='3d')+'" role="img" aria-label="Bauschritt '+st.step+' mit farbig markierten Minecraft-Blöcken"></canvas>'+
- '<div class="cs-vanilla '+(assets?.info().ready?'loaded':'')+'" id="cs-asset-indicator">'+(assets?.info().ready?(assets.info().images?'✓ Originaltexturen · '+assets.info().images+' PNGs':'Minecraft-Datei geladen · Texturen werden vorbereitet'):'Originaltexturen nicht geladen · Einstellungen öffnen')+'</div>'+
+ '<button type="button" class="cs-vanilla '+(assets?.info().ready?'loaded':'')+'" data-action="assets-help" id="cs-asset-indicator" aria-label="Minecraft-Originaltexturen einrichten">'+(assets?.info().ready?(assets.info().images?'✓ Originaltexturen · '+assets.info().images+' PNGs':'Minecraft-Datei geladen · Texturen werden vorbereitet'):'Originaltexturen nicht geladen · Hier tippen')+'</button>'+
  (st.mode==='3d'?'<nav class="cs-viewcube" aria-label="3D-Kameraansichten">'+
    '<button type="button" data-action="view-preset" data-id="iso" aria-label="Isometrische Ansicht">3D</button>'+
    '<button type="button" data-action="view-preset" data-id="top" aria-label="Von oben">Oben</button>'+
@@ -122,7 +122,7 @@ function settings(){
 
  return nativeHeader(true)+'<div class="cs-detail"><h1>Originaltexturen</h1>'+
  '<div class="cs-asset-panel"><strong>'+ (info.ready?'✓ Minecraft-Datei geladen':'Minecraft-Java-Datei auswählen')+'</strong>'+
- '<p>'+(info.ready?'Version: '+esc(info.version||'unbekannt')+' · '+esc(info.source)+'.':'Ohne deine eigene Minecraft-Java-Clientdatei zeigt CraftSteps ausdrücklich nur neutrale Platzhalter.')+'</p>'+
+ '<p>'+(info.ready?'Version: '+esc(info.version||'unbekannt')+' · '+esc(info.source)+'.':'Die Minecraft-Texturen fehlen noch. Tippe auf „Originaltexturen automatisch laden“. In der Android-App lädt CraftSteps die geprüfte Minecraft-1.21.1-Datei nach deiner Bestätigung direkt von Mojang und speichert sie privat auf deinem Gerät. Danach ist keine erneute Auswahl nötig. Alternativ kannst du deine eigene Java-Client-JAR auswählen.')+'</p>'+
  '<button type="button" class="cs-btn" data-action="download-official-assets">Originaltexturen automatisch laden</button>'+
  '<label class="cs-upload">Originaldatei auswählen<input type="file" id="cs-file" accept=".jar,.zip,application/zip,application/java-archive"></label>'+
  '<p>Windows: %APPDATA%\\.minecraft\\versions\\ · Für Android kannst du die eigene .jar-Datei vorher vom PC auf das Handy kopieren. Sie wird nur lokal gelesen und gespeichert.</p>'+
@@ -280,6 +280,7 @@ function perform(action,id){
       if(st.screen!=='guide'||st.step>=build().steps.length){stopAuto();render();return;}
       changeStep(1);
     },1700);break;
+  case 'assets-help':st.screen='settings';render();break;
   case 'download-official-assets':void automaticTextures({requested:true});break;
   case 'remove-assets':void assets?.clear().then(()=>{message('Lokale Texturen entfernt.');render();});break;
  }
@@ -369,20 +370,53 @@ window.addEventListener('popstate',()=>{
  render();
 });
 if(assets){
- assets.subscribe(()=>{requestAnimationFrame(drawCanvases);const badge=root.querySelector('#cs-asset-indicator');if(badge){const status=assets.info();badge.textContent=status.ready?(status.images?'✓ Originaltexturen · '+status.images+' PNGs':'Minecraft-Datei geladen · Texturen werden vorbereitet'):'Originaltexturen nicht geladen · Einstellungen öffnen';badge.classList.toggle('loaded',status.ready);}});
- void assets.restore().then(()=>{
+ assets.subscribe(()=>{requestAnimationFrame(drawCanvases);const badge=root.querySelector('#cs-asset-indicator');if(badge){const status=assets.info();badge.textContent=status.ready?(status.images?'✓ Originaltexturen · '+status.images+' PNGs':'Minecraft-Datei geladen · Texturen werden vorbereitet'):'Originaltexturen nicht geladen · Hier tippen';badge.classList.toggle('loaded',status.ready);}});
+ void assets.restore().then(async()=>{
+   if(!assets?.info?.().ready && androidAssets?.hasOfficialClient?.()){
+     try{await restoreAndroidAssets();}
+     catch(error){console.warn('Gespeicherte Android-Texturen:',error);message('Minecraft-Texturen konnten nicht wiederhergestellt werden. Öffne Texturen.');}
+   }
    render();
-   if(!assets?.info?.().ready)void automaticTextures({requested:false});
+   if(!assets?.info?.().ready && !androidAssets)void automaticTextures({requested:false});
   }).catch(error=>{
    message('Lokale Minecraft-Datei nicht geladen: '+error.message);
-   void automaticTextures({requested:false});
+   if(!androidAssets)void automaticTextures({requested:false});
   });
 }
+const androidAssets=window.CraftStepsAndroid||null;
+let androidDownloading=false;
+async function restoreAndroidAssets(){
+ const response=await fetch('minecraft/client.jar',{cache:'no-store',credentials:'same-origin'});
+ if(!response.ok)throw Error('Die gespeicherte Java-Datei ist nicht erreichbar (HTTP '+response.status+').');
+ const blob=await response.blob();
+ if(blob.size!==26836906)throw Error('Die gespeicherte Minecraft-Datei ist unvollständig.');
+ const jar=new File([blob],'minecraft-1.21.1.jar',{type:'application/java-archive'});
+ await assets.load(jar,{persist:false,restored:true});
+ render();
+ return true;
+}
+window.addEventListener('craftsteps:native-client',async event=>{
+ androidDownloading=false;
+ if(!event.detail?.ok){message('Minecraft-Download fehlgeschlagen: '+(event.detail?.error||'Netzwerkfehler')+'. Alternativ eigene Java-Datei auswählen.');return;}
+ try{
+  await restoreAndroidAssets();
+  message('Minecraft-Originaltexturen gespeichert und geladen. Die Bauwerke werden nun texturiert.');
+ }catch(error){message('Minecraft-Datei geladen, aber die Texturen können nicht geöffnet werden: '+error.message);}
+});
 let automaticTexturesInFlight=null;
 async function automaticTextures({requested=false}={}){
  if(automaticTexturesInFlight)return automaticTexturesInFlight;
  if(!window.CraftStepsAssets?.fetchDefaultClient)return;
  if(assets.info().ready){if(requested)message('Die Originaltexturen sind bereits geladen.');return;}
+ if(androidAssets){
+   if(!requested)return;
+   if(androidDownloading){message('Minecraft-Datei wird bereits heruntergeladen.');return;}
+   androidDownloading=true;
+   message('Lade originale Minecraft-1.21.1-Datei direkt von Mojang herunter, prüfe sie und speichere sie privat …');
+   try{androidAssets.downloadOfficialClient();}
+   catch(error){androidDownloading=false;message('Android-Download konnte nicht gestartet werden: '+error.message);}
+   return;
+ }
  const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),60000);
  message('Lade Minecraft 1.21.1 über die geprüfte offizielle Quelle …');
  automaticTexturesInFlight=(async()=>{
