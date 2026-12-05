@@ -4,7 +4,7 @@
   "private": true,
   "description": "CraftSteps GPU Core Phase 1 Preview – eigenständige Minecraft-Bauanleitungen",
   "scripts": {
-    "test": "node --test tests/*.test.js && node --check app.js && node --check block-visuals.js && node --check vanilla-assets.js && node --check studio.js && node --check image-guides.js && node --check image-studio.js && node --check image-guide.js && node --check image-guide.js && node --check assets-ui.js && node --check sw.js && node --check cinematic.js && node --check gpu-geometry.js && node --check gpu-engine.js && node --check schem-worker.js",
+    "test": "node --test tests/*.test.js && node --check app.js && node --check block-visuals.js && node --check vanilla-assets.js && node --check studio.js && node --check image-guides.js && node --check image-studio.js && node --check image-guide.js && node --check image-guide.js && node --check assets-ui.js && node --check sw.js && node --check cinematic.js && node --check gpu-geometry.js && node --check gpu-engine.js && node --check schem-worker.js && node --check smart-build.js",
     "start": "python -m http.server 8080"
   },
   "engines": {
